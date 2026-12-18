@@ -56,3 +56,29 @@ If you want to persist your changes across restarts, change the setting to:
 ```
 spring.jpa.hibernate.ddl-auto=update
 ```
+
+## Dynatrace demo extensions
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CUSTOMERCORE_APIKEY` | `b318ad736c6c844b` | Accepted as an API key in addition to the upstream demo keys |
+
+Problem pattern `customercore.connectionPoolExhaustion` (`holdMs`, default 10000): every customer read holds a raw JDBC
+connection for `holdMs`, so concurrent load drains the pool; the postgres profile uses a 3 s connection timeout, after which
+requests fail with HTTP 500.
+
+
+Common to all Spring Boot services (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)):
+
+* **Container image**: built with `eclipse-temurin:21-jdk`, runs on `eclipse-temurin:21-jre` as a non-root user. `entrypoint.sh`
+  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
+  adds the bundled OpenTelemetry Java agent (`/otel/opentelemetry-javaagent.jar`) with the export target resolved from
+  `OTEL_EXPORT_TARGET`, `DT_ENV_URL`/`DT_API_TOKEN` or `OTEL_COLLECTOR_*` (section 6.2). OneAgent needs none of this.
+* **Logging**: `LOG_FORMAT=json` switches the console output to JSON (logstash-logback-encoder, MDC included, so `trace_id`/`span_id`
+  appear when present); anything else logs plain text.
+* **Release info**: `APP_VERSION` and `DEPLOYMENT_ENV` are exposed at `/actuator/info` and in JSON logs. Health: `/actuator/health`.
+* **Feature flags**: `FLAG_SERVICE_URL` (default `http://localhost:8200`) is polled every `FLAG_POLL_INTERVAL_SECONDS` (default 5);
+  the client fails open (unreachable means every flag is off) and logs `feature flag <key> changed: ...` on every change.
+* **PostgreSQL**: `SPRING_PROFILES_ACTIVE=postgres` uses `jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:customercore}`
+  with `DB_USER`/`DB_PASSWORD` (default `lakeside`/`lakeside`), `ddl-auto=update` and a Hikari pool of at most 10 connections.
+  Without a profile the embedded H2 database is used as before. Sample data is only loaded into empty tables.

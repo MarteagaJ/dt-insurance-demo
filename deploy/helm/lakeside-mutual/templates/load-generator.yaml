@@ -1,0 +1,46 @@
+{{- /* load-generator: Locust, always-on API traffic through the gateway; UI on 8089. */}}
+{{- $lg := .Values.loadGenerator }}
+{{- if $lg.enabled }}
+{{- $env := include "lakeside.env.meta" (dict "root" . "name" "load-generator") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "TARGET_BASE_URL" ($lg.targetBaseUrl | default "http://web-gateway:8000")
+      "AGENT_CONSOLE_URL" ($lg.agentConsoleUrl | default "http://web-gateway:8001")
+      "LOCUST_HOST" ($lg.targetBaseUrl | default "http://web-gateway:8000")
+      "LOAD_SHAPE" ($lg.loadShape | default "diurnal")
+      "MIN_USERS" (toString $lg.minUsers)
+      "MAX_USERS" (toString $lg.maxUsers)
+      "LOCUST_USERS" (toString $lg.users)
+      "LOCUST_SPAWN_RATE" (toString $lg.spawnRate)
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "load-generator" "svc" $lg "env" $env "component" "load"
+      "probeType" "none" "noService" true
+      "ports" (list (dict "name" "web" "port" 8089))) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: load-generator
+  labels:
+    {{- include "lakeside.labels" (dict "root" . "name" "load-generator" "component" "load") | nindent 4 }}
+  {{- with $lg.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $lg.service.type | default "ClusterIP" }}
+  selector:
+    {{- include "lakeside.selectorLabels" (dict "root" . "name" "load-generator") | nindent 4 }}
+  {{- if and (eq ($lg.service.type | default "ClusterIP") "LoadBalancer") $lg.service.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml $lg.service.loadBalancerSourceRanges | nindent 4 }}
+  {{- end }}
+  ports:
+    - name: web
+      port: {{ $lg.service.port | default 8089 }}
+      targetPort: 8089
+      protocol: TCP
+      {{- if and (eq ($lg.service.type | default "ClusterIP") "NodePort") $lg.service.nodePort }}
+      nodePort: {{ $lg.service.nodePort }}
+      {{- end }}
+{{- end }}

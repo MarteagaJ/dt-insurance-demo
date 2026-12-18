@@ -1,0 +1,16 @@
+{{- /* policy-management-backend: Java 21 / Spring Boot 3, port 8090 (docs/ARCHITECTURE.md §1). */}}
+{{- $svc := .Values.policyManagementBackend }}
+{{- if $svc.enabled }}
+{{- $ctx := dict "root" . "name" "policy-management-backend" "dbName" "policymanagement" }}
+{{- $env := include "lakeside.env.java" $ctx | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "CUSTOMERCORE_APIKEY" .Values.app.customerCoreApiKey
+      "QUOTE_SERVICE_URL" "http://quote-rating-service:8210"
+      "BILLING_SERVICE_URL" "http://billing-service:8240"
+      "AUTO_QUOTE_RESPONSE" (toString .Values.app.autoQuoteResponse)
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "policy-management-backend" "svc" $svc "env" $env "component" "backend"
+      "probeType" "java" "healthPath" "/actuator/health" "dtSecret" true "db" true
+      "ports" (list (dict "name" "http" "port" 8090) (dict "name" "stomp" "port" 61613) (dict "name" "openwire" "port" 61616))) }}
+{{- end }}

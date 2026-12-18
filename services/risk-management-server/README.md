@@ -24,3 +24,19 @@ to start the Risk Management server. <!-- using MOM/EIP terminology -->
 
 The Policy Management backend puts a message on the ActiveMQ queue every time an insurance policy is created, updated or deleted. These messages are persisted in the file `data/data.json`.
 If this file does not exist yet, the Risk Management server will load the default data from the file `data/initial-data.json`.
+
+## Dynatrace demo extensions
+
+The container image (`node:22-slim`, runs as the unprivileged `node` user) starts the server with
+`node --require ./otel.js index.js`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for the full contract.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ACTIVEMQ_HOST` / `ACTIVEMQ_PORT` | `localhost` / `61613` | STOMP broker (embedded in policy-management-backend). The connection is retried with exponential backoff (1 s up to 30 s), so the server no longer crashes while the broker is starting. |
+| `FLAG_SERVICE_URL` | `http://localhost:8200` | Feature-flag service, polled every `FLAG_POLL_INTERVAL_SECONDS` (default 5). Fails open. |
+| `LOG_FORMAT` | `text` | `json` writes one JSON object per line to stdout (with `trace_id`/`span_id` when a span is active). |
+| `OTEL_AUTO_INSTRUMENTATION` | `false` | `true` starts the OpenTelemetry NodeSDK with auto-instrumentation; the export target follows `OTEL_EXPORT_TARGET`, `DT_ENV_URL`/`DT_API_TOKEN` or `OTEL_COLLECTOR_*` (section 6.2). |
+| `APP_VERSION`, `DEPLOYMENT_ENV` | | Reported as `service.version` and `deployment.environment`. |
+
+Problem pattern: when the flag `risk.processCrash` is enabled, the process logs an ERROR and exits with code 1 after
+`intervalSeconds` (default 60), so the container restarts (and crashes again while the flag stays on).

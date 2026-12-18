@@ -2,6 +2,7 @@
   "name": "customer-management-frontend",
   "version": "0.0.1",
   "private": true,
+  "proxy": "http://localhost:8000",
   "devDependencies": {
     "@beam-australia/react-env": "^3.1.1",
     "flow-bin": "^0.196.3",

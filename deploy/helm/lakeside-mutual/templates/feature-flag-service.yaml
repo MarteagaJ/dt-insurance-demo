@@ -1,0 +1,38 @@
+{{- /* feature-flag-service: Node.js / Express, port 8200 (flags + problem control panel, §5). */}}
+{{- $svc := .Values.featureFlagService }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.backend" (dict "root" . "name" "feature-flag-service") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "PORT" "8200"
+      "FLAG_STATE_FILE" ($svc.stateFile | default "/data/flags-state.json")
+      "DT_EVENT_ENTITY_SELECTOR" ($svc.eventEntitySelector | default "")
+      "CHAOS_SCHEDULE" ($svc.chaosSchedule | default "")
+    ) }}
+{{- $volume := dict "name" "flag-state" "emptyDir" (dict) }}
+{{- if $svc.persistence.enabled }}
+{{- $volume = dict "name" "flag-state" "persistentVolumeClaim" (dict "claimName" "feature-flag-state") }}
+{{- end }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "feature-flag-service" "svc" $svc "env" $env "component" "control-plane"
+      "probeType" "http" "healthPath" "/health" "dtSecret" true
+      "ports" (list (dict "name" "http" "port" 8200))
+      "volumes" (list $volume)
+      "volumeMounts" (list (dict "name" "flag-state" "mountPath" (dir ($svc.stateFile | default "/data/flags-state.json"))))) }}
+{{- if $svc.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: feature-flag-state
+  labels:
+    {{- include "lakeside.labels" (dict "root" . "name" "feature-flag-service") | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with $svc.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $svc.persistence.size | default "1Gi" }}
+{{- end }}
+{{- end }}

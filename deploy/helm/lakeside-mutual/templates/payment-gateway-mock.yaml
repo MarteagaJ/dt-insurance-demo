@@ -1,0 +1,10 @@
+{{- /* payment-gateway-mock: Go / net/http, port 8250 (simulated third-party gateway). */}}
+{{- $svc := .Values.paymentGatewayMock }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.backend" (dict "root" . "name" "payment-gateway-mock") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict "PORT" "8250") }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "payment-gateway-mock" "svc" $svc "env" $env "component" "external-mock"
+      "probeType" "http" "healthPath" "/health" "dtSecret" true
+      "ports" (list (dict "name" "http" "port" 8250))) }}
+{{- end }}

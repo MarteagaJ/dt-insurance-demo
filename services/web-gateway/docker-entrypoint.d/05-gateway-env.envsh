@@ -1,0 +1,89 @@
+#!/bin/sh
+# Sourced by the nginx image's /docker-entrypoint.sh before the envsubst step
+# (20-envsubst-on-templates.sh). Exports the values the template needs and
+# generates the agentless RUM include file.
+
+_gw_log() { echo "web-gateway: $*"; }
+_gw_resolv="${GW_RESOLV_CONF:-/etc/resolv.conf}"   # overridable for tests
+_gw_rum_dir="${GW_RUM_DIR:-/etc/nginx/rum}"         # overridable for tests
+
+# --- DNS resolver -------------------------------------------------------------
+# NGINX_RESOLVER empty/"auto": use the nameservers of /etc/resolv.conf
+# (127.0.0.11 in Docker compose, the kube-dns service IP in Kubernetes).
+if [ -z "${NGINX_RESOLVER:-}" ] || [ "${NGINX_RESOLVER}" = "auto" ]; then
+    NGINX_RESOLVER=""
+    if [ -r "$_gw_resolv" ]; then
+        for _ns in $(awk '/^nameserver/ { print $2 }' "$_gw_resolv"); do
+            case "$_ns" in
+                *:*) _ns="[${_ns%%%*}]" ;;  # IPv6 needs brackets, drop zone id
+            esac
+            NGINX_RESOLVER="${NGINX_RESOLVER:+$NGINX_RESOLVER }$_ns"
+        done
+    fi
+    [ -n "$NGINX_RESOLVER" ] || NGINX_RESOLVER="127.0.0.11"
+fi
+export NGINX_RESOLVER
+_gw_log "resolver ${NGINX_RESOLVER}"
+
+# --- Upstream host names ------------------------------------------------------
+# nginx's runtime resolver ignores the "search" domains of resolv.conf, so in
+# Kubernetes short service names must be qualified. NGINX_UPSTREAM_DOMAIN_SUFFIX:
+#   auto (default) -> first "search" domain if it looks like <ns>.svc.<cluster>
+#   ""             -> never qualify (Docker compose resolves short names)
+#   <domain>       -> append ".<domain>" to every dot-less host name
+_gw_suffix="${NGINX_UPSTREAM_DOMAIN_SUFFIX-auto}"
+if [ "$_gw_suffix" = "auto" ]; then
+    _gw_suffix=""
+    if [ -r "$_gw_resolv" ]; then
+        _first_search=$(awk '/^search/ { print $2; exit }' "$_gw_resolv")
+        case "$_first_search" in
+            *.svc.*) _gw_suffix="$_first_search" ;;
+        esac
+    fi
+fi
+[ -n "$_gw_suffix" ] && _gw_log "qualifying short upstream names with .${_gw_suffix}"
+
+for _var in UPSTREAM_SELF_SERVICE_FRONTEND UPSTREAM_CUSTOMER_MANAGEMENT_FRONTEND \
+            UPSTREAM_POLICY_MANAGEMENT_FRONTEND UPSTREAM_SELF_SERVICE UPSTREAM_POLICY \
+            UPSTREAM_CUSTOMER_MANAGEMENT UPSTREAM_QUOTES UPSTREAM_CLAIMS \
+            UPSTREAM_BILLING UPSTREAM_FLAGS; do
+    eval "_val=\${$_var:-}"
+    _val="${_val#http://}"
+    _val="${_val%/}"
+    _host="${_val%%:*}"
+    _port=""
+    case "$_val" in *:*) _port=":${_val#*:}" ;; esac
+    case "$_host" in
+        *.*|localhost|"") ;;
+        *) [ -n "$_gw_suffix" ] && _val="${_host}.${_gw_suffix}${_port}" ;;
+    esac
+    eval "export $_var=\"\$_val\""
+    _gw_log "$_var=$_val"
+done
+
+export PROXY_TIMEOUT="${PROXY_TIMEOUT:-60s}"
+
+# --- Agentless RUM injection --------------------------------------------------
+# DT_RUM_SNIPPET: the full <script ...></script> tag from Dynatrace's
+# agentless (manual) RUM setup. When set it is inserted right after <head> in
+# HTML responses of the three frontends. Leave it empty when OneAgent monitors
+# the gateway or frontend nginx (OneAgent injects RUM itself).
+_gw_rum_file="${_gw_rum_dir}/rum-injection.conf"
+mkdir -p "$_gw_rum_dir" 2>/dev/null || true
+if [ -n "${DT_RUM_SNIPPET:-}" ]; then
+    # Escape for a single-quoted nginx string: \ -> \\, ' -> \', and $ via
+    # the $gw_dollar variable (sub_filter replacements may contain variables).
+    _gw_snippet=$(printf '%s' "$DT_RUM_SNIPPET" | tr -d '\r' \
+        | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g" -e 's/\$/${gw_dollar}/g')
+    {
+        echo "# generated from DT_RUM_SNIPPET by 05-gateway-env.envsh"
+        echo "sub_filter_once on;"
+        printf "sub_filter '<head>' '<head>%s';\n" "$_gw_snippet"
+    } > "$_gw_rum_file"
+    _gw_log "agentless RUM injection enabled"
+else
+    echo "# DT_RUM_SNIPPET is empty: no RUM injection by the gateway" > "$_gw_rum_file"
+    _gw_log "agentless RUM injection disabled (DT_RUM_SNIPPET empty)"
+fi
+
+unset _gw_resolv _gw_rum_dir _gw_suffix _first_search _var _val _host _port _ns _gw_rum_file _gw_snippet

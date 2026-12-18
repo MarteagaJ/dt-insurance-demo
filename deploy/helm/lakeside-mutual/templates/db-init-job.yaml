@@ -1,0 +1,66 @@
+{{- /*
+External database only (postgres.enabled=false): a Job that creates the six service databases
+(idempotent, same SQL as deploy/postgres/init.sql). The name carries the release revision so every
+install/upgrade gets a fresh, immutable Job; finished Jobs are removed after ttlSecondsAfterFinished.
+The connecting user must be allowed to CREATE DATABASE (the RDS master user is).
+*/}}
+{{- if and (not .Values.postgres.enabled) .Values.externalDatabase.createDatabases }}
+{{- $ctx := dict "root" . "name" "db-init" "component" "database" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-init-sql
+  labels:
+    {{- include "lakeside.labels" $ctx | nindent 4 }}
+data:
+  init.sql: |
+    {{- include "lakeside.initSql" . | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-init-{{ .Release.Revision }}
+  labels:
+    {{- include "lakeside.labels" $ctx | nindent 4 }}
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        {{- include "lakeside.selectorLabels" $ctx | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.global.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: psql
+          image: {{ .Values.postgres.image | default "postgres:16" | quote }}
+          command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/sql/init.sql"]
+          env:
+            - name: PGHOST
+              value: {{ include "lakeside.dbHost" . | quote }}
+            - name: PGPORT
+              value: {{ include "lakeside.dbPort" . | quote }}
+            - name: PGUSER
+              value: {{ .Values.database.username | default "lakeside" | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.externalDatabase.adminDatabase | default "postgres" | quote }}
+            - name: PGSSLMODE
+              value: {{ .Values.externalDatabase.sslmode | default "prefer" | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "lakeside.dbSecretName" . }}
+                  key: {{ include "lakeside.dbSecretKey" . }}
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+      volumes:
+        - name: sql
+          configMap:
+            name: db-init-sql
+{{- end }}

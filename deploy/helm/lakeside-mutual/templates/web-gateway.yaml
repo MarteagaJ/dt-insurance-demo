@@ -1,0 +1,56 @@
+{{- /*
+web-gateway: nginx edge (docs/ARCHITECTURE.md §2). The only externally exposed workload.
+Container ports 8000-8003; Service ports default to 80 / 8081 / 8082 / 8083.
+*/}}
+{{- $gw := .Values.gateway }}
+{{- if $gw.enabled }}
+{{- $env := include "lakeside.env.meta" (dict "root" . "name" "web-gateway") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "DT_RUM_SNIPPET" ($gw.rumSnippet | default "")
+      "NGINX_RESOLVER" ($gw.nginxResolver | default "")
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "web-gateway" "svc" $gw "env" $env "component" "gateway"
+      "probeType" "nginx" "healthPath" "/health" "noService" true
+      "ports" (list
+        (dict "name" "portal" "port" 8000)
+        (dict "name" "agents" "port" 8001)
+        (dict "name" "underwriters" "port" 8002)
+        (dict "name" "flags" "port" 8003))) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-gateway
+  labels:
+    {{- include "lakeside.labels" (dict "root" . "name" "web-gateway" "component" "gateway") | nindent 4 }}
+  {{- with $gw.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $gw.service.type | default "LoadBalancer" }}
+  selector:
+    {{- include "lakeside.selectorLabels" (dict "root" . "name" "web-gateway") | nindent 4 }}
+  {{- if and (eq ($gw.service.type | default "LoadBalancer") "LoadBalancer") $gw.service.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml $gw.service.loadBalancerSourceRanges | nindent 4 }}
+  {{- end }}
+  {{- with $gw.service.loadBalancerClass }}
+  loadBalancerClass: {{ . }}
+  {{- end }}
+  {{- if and (ne ($gw.service.type | default "LoadBalancer") "ClusterIP") $gw.service.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ $gw.service.externalTrafficPolicy }}
+  {{- end }}
+  ports:
+    {{- range $key, $target := dict "portal" 8000 "agents" 8001 "underwriters" 8002 "flags" 8003 }}
+    - name: {{ $key }}
+      port: {{ index $gw.service.ports $key }}
+      targetPort: {{ $target }}
+      protocol: TCP
+      {{- $np := index ($gw.service.nodePorts | default dict) $key }}
+      {{- if and (eq $gw.service.type "NodePort") $np }}
+      nodePort: {{ $np }}
+      {{- end }}
+    {{- end }}
+{{- end }}

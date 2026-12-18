@@ -1,9 +1,11 @@
 package com.lakesidemutual.policymanagement.tests.interfaces;
 
 import com.lakesidemutual.policymanagement.domain.policy.PolicyAggregateRoot;
+import com.lakesidemutual.policymanagement.infrastructure.BillingClient;
 import com.lakesidemutual.policymanagement.infrastructure.CustomerCoreRemoteProxy;
 import com.lakesidemutual.policymanagement.infrastructure.PolicyRepository;
 import com.lakesidemutual.policymanagement.infrastructure.RiskManagementMessageProducer;
+import com.lakesidemutual.policymanagement.infrastructure.SlowPolicyQueryProblemPattern;
 import com.lakesidemutual.policymanagement.interfaces.PolicyInformationHolder;
 import com.lakesidemutual.policymanagement.tests.TestUtils;
 import org.hamcrest.Matcher;
@@ -47,6 +49,12 @@ public class PolicyInformationHolderTests {
 
     @MockBean
     private CustomerCoreRemoteProxy customerCoreRemoteProxy;
+
+    @MockBean
+    private BillingClient billingClient;
+
+    @MockBean
+    private SlowPolicyQueryProblemPattern slowPolicyQueryProblemPattern;
 
     private PolicyAggregateRoot policyA;
     private PolicyAggregateRoot policyB;

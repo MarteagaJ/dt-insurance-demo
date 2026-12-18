@@ -1,0 +1,14 @@
+# Build context hygiene for billing-service
+.git
+.gitignore
+.dockerignore
+Dockerfile
+*.md
+*.test
+*.out
+bin/
+dist/
+vendor/
+.idea/
+.vscode/
+.DS_Store

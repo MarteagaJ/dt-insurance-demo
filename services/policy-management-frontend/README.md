@@ -25,3 +25,16 @@ Run the command `npm start` in order to launch the Policy Management frontend. T
 To discover the location of the backend services, two variables are used (see [.env](.env)). They can be overridden using environment variables. When running in production, [React Env](https://github.com/andrewmclagan/react-env) can be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
 
 To stop the application press `Ctrl+C` in the shell that was used to start the application and close the corresponding browser tab. Note that this only stops the Policy Management frontend but not the Customer Self-Service backend or the Policy Management backend.
+
+## Dynatrace demo extensions
+
+The app runs behind the [web-gateway](../web-gateway) (port 8002) and uses relative base URLs. Defaults live in [env.defaults](env.defaults), a tracked copy of `.env` (the repo's `.gitignore` excludes `.env`, so run `cp env.defaults .env` for local development); at container start [entrypoint.sh](entrypoint.sh) (run from `/docker-entrypoint.d/`) writes `__ENV.js` from those defaults overlaid with `VUE_APP_*` container variables (see `src/config.js`).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VUE_APP_POLICY_MANAGEMENT_BACKEND` | `/api/policy` | Policy management backend. Pagination links from the backend are rebased onto this base (`src/urls.js`). |
+| `VUE_APP_CUSTOMER_MANAGEMENT_FRONTEND` | `:8001` | Target of "Open in Customer Management". `:PORT` means "this page's host on PORT"; you can also set a full URL. |
+
+For `npm start`, the dev server proxies `/api` to `DEV_GATEWAY_URL` (default `http://localhost:8000`), see [vue.config.js](vue.config.js).
+
+Docker: Vue CLI 4 uses webpack 4, so the `node:20-bookworm-slim` build stage sets `NODE_OPTIONS=--openssl-legacy-provider`. You need the same flag for local builds on Node 17 or later. The runtime is `nginx:1.27-alpine` with an SPA fallback, `/health` and port 80. The nginx master runs as root (needed for port 80) and the workers run as `nginx`.

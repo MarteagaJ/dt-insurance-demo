@@ -1,4 +1,8 @@
 import env from "@beam-australia/react-env"
+import { resolveFrontendUrl } from "./urls"
+
+// Base URLs may be relative (e.g. "/api/customer-management" behind the
+// web-gateway) or absolute (e.g. "http://localhost:8100" for local dev).
 
 export const customerSelfServiceBackend =
   env("CUSTOMER_SELF_SERVICE_BACKEND") || ""
@@ -6,4 +10,11 @@ export const customerSelfServiceBackend =
 export const customerManagementBackend =
   env("CUSTOMER_MANAGEMENT_BACKEND") || ""
 
-export const policyManagementFrontend = env("POLICY_MANAGEMENT_FRONTEND") || ""
+// URL of the underwriter console (policy-management-frontend). A value like
+// ":8002" (the default) means "this page's host on port 8002", which matches
+// the web-gateway; set a full URL (e.g. https://underwriters.example.com)
+// when the frontends are exposed under different hostnames.
+export const policyManagementFrontend = resolveFrontendUrl(
+  env("POLICY_MANAGEMENT_FRONTEND"),
+  "8002"
+)

@@ -1,0 +1,103 @@
+# Option B: single EC2 instance with k3s
+
+The cheapest always-on setup: one `m6i.xlarge` (4 vCPU / 16 GiB) running k3s, the Dynatrace Operator
+(cloudNativeFullStack by default), the whole app and continuous load. k3s ServiceLB binds the gateway
+ports straight on the instance, so there is no load balancer to pay for.
+
+```
+terraform apply
+  -> security group (22, 80, 8081-8083, 8089 from allowed_cidr only), IAM role (SSM), EIP
+  -> SSM SecureString parameters with the Dynatrace tokens
+  -> EC2 Ubuntu 24.04 + user data (cloud-init.sh.tftpl):
+       read tokens from SSM -> git clone repo_url@repo_branch -> bootstrap.sh:
+       k3s (Traefik disabled) -> helm -> install-operator.sh (operator + DynaKube)
+       -> helm upgrade --install lakeside ... -f values-k3s.yaml
+```
+
+## Prerequisites
+
+* Terraform 1.5+ and AWS credentials (EC2, VPC, IAM role/instance profile, SSM parameters)
+* Dynatrace tokens (scopes: [deploy/dynatrace/README.md](../../dynatrace/README.md))
+* The repo branch you deploy must be pushed to `repo_url` (the instance clones it), and the GHCR images
+  must be public or reachable (see [deploy/README.md](../README.md#images))
+* Optional: an EC2 key pair for SSH. Without one, use SSM Session Manager
+  (`aws ssm start-session`, needs the Session Manager plugin for the AWS CLI)
+
+## Deploy
+
+```bash
+cd deploy/aws/ec2-k3s
+cp terraform.tfvars.example terraform.tfvars        # set allowed_cidr, dt_env_url, ...
+export TF_VAR_dt_operator_token=dt0c01....
+export TF_VAR_dt_ingest_token=dt0c01....
+export TF_VAR_dt_api_token=dt0c01....
+terraform init
+terraform apply
+```
+
+`terraform apply` returns in about a minute; the instance then needs 5-15 minutes to install everything.
+Follow it with the `ssm_session_command` output and `sudo tail -f /var/log/lakeside-bootstrap.log`.
+
+Outputs: `portal_url` (port 80), `agents_url` (8081), `underwriters_url` (8082), `control_panel_url` (8083),
+`locust_url` (8089), `ssm_session_command`, `ssh_command`.
+
+On the instance:
+
+```bash
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml     # also set in /etc/profile.d/k3s.sh
+kubectl -n lakeside-mutual get pods
+kubectl -n dynatrace get dynakube
+```
+
+### Updating
+
+* New images on the same tag: `kubectl -n lakeside-mutual rollout restart deploy`.
+* New chart/scripts: `cd /opt/dt-insurance-demo && sudo git pull && sudo -E bash deploy/aws/ec2-k3s/bootstrap.sh`
+  (re-export the tokens first, or read them with `aws ssm get-parameter --with-decryption --name /lakeside-mutual-demo/dt_api_token`).
+* Changing user-data inputs in Terraform (`repo_branch`, `image_tag`, `dynakube_mode`, `dt_env_url`, ...) **replaces the instance**
+  (`user_data_replace_on_change`). Changing a token only updates its SSM parameter; re-run `bootstrap.sh` on the instance to apply it.
+
+## bootstrap.sh on any Linux VM (no Terraform)
+
+Ubuntu 22.04/24.04, Debian 12, RHEL 9 or Amazon Linux 2023 with 4 vCPU / 16 GiB (8 GiB works with `SMALL_HOST=true`):
+
+```bash
+git clone https://github.com/MarteagaJ/dt-insurance-demo && cd dt-insurance-demo
+sudo DT_ENV_URL=https://abc12345.live.dynatrace.com \
+     DT_OPERATOR_TOKEN=dt0c01... DT_INGEST_TOKEN=dt0c01... DT_API_TOKEN=dt0c01... \
+     bash deploy/aws/ec2-k3s/bootstrap.sh
+```
+
+Without `DT_OPERATOR_TOKEN` it installs in OTel-only mode (`values-otel-only.yaml`). Open ports
+80, 8081-8083 and 8089 in the VM's firewall for your network only.
+
+## Cost (rough, us-east-1 on-demand, always on)
+
+| Item | Monthly |
+|---|---|
+| m6i.xlarge ($0.192/h) | ~$140 |
+| 60 GB gp3 root volume | ~$5 |
+| Elastic IP / public IPv4 ($0.005/h) | ~$4 |
+| Data transfer out to Dynatrace (~30-50 GB) | ~$3-5 |
+| SSM parameters (standard) | $0 |
+| **Total** | **~$150/month** (about $5/day) |
+
+Stopping the instance (`aws ec2 stop-instances`) drops it to about $9/month (volume + EIP); k3s and the demo come back on
+start. A 1-year Savings Plan cuts the instance price by about 30-40%. Dynatrace licensing is separate.
+
+## Tear down
+
+```bash
+terraform destroy
+```
+
+Removes the instance, EIP, security group, IAM role and the SSM parameters. Then delete the host in
+Dynatrace if you don't want it to linger (it disappears from views after 72 hours anyway).
+
+## Security notes
+
+* Every inbound port is limited to `allowed_cidr`. ServiceLB ignores `loadBalancerSourceRanges`, so the security
+  group is the only filter: keep it tight.
+* Tokens live in SSM Parameter Store (SecureString, AWS-managed KMS key) and in Kubernetes Secrets on the instance.
+  They are **also in the Terraform state** (marked sensitive, not printed): use an encrypted remote backend for shared use.
+* IMDSv2 is enforced; the instance role can read only `/<name>/*` parameters plus the SSM agent permissions.

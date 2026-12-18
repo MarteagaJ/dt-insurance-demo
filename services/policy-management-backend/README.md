@@ -80,3 +80,43 @@ spring.jpa.hibernate.ddl-auto=update
 
 ## Spring Boot Admin
 The application is configured to connect to the Spring Boot Admin on startup. See the [README](../spring-boot-admin/README.md#how-it-works) to learn more.
+
+## Dynatrace demo extensions
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CUSTOMERCORE_BASEURL` | `http://localhost:8110` | Customer Core base URL |
+| `CUSTOMERCORE_APIKEY` | `999ab497f8ec1052` | API key sent to Customer Core |
+| `AUTO_QUOTE_RESPONSE` | `true` | Answer new insurance quote requests automatically |
+| `QUOTE_SERVICE_URL` | `http://localhost:8210` | quote-rating-service (`POST /api/quotes/rate`) |
+| `BILLING_SERVICE_URL` | `http://localhost:8240` | billing-service (`POST /api/invoices`) |
+
+**Automated quote flow**: 1-3 s after an insurance quote request arrives over ActiveMQ, the backend asks the quote-rating-service
+for a premium (insurance type mapped to `auto`/`home`/`life`, the deductible and a product-specific coverage) and responds through
+the same code path as the underwriter UI (`PATCH /insurance-quote-requests/{id}` with `QUOTE_RECEIVED`, the monthly premium,
+the coverage as policy limit and a 30-day expiration). If the rating service fails, a locally computed premium is used (WARN log).
+The customer still accepts or rejects the quote in the self-service backend; once a policy is created (by acceptance or by
+`POST /policies`), the first monthly premium invoice is opened asynchronously in billing-service (failures are only logged).
+
+Problem patterns:
+
+* `policy.slowQuery` (`delayMs`, default 1500): `GET /policies`, `GET /policies/{id}` and `GET /customers/{id}/policies` run
+  `SELECT pg_sleep(?)` on PostgreSQL (`Thread.sleep` on H2).
+* `policy.messagingBacklog` (`delayMs`, default 5000): the insurance-quote-request JMS consumer sleeps before each message,
+  so the queue backs up.
+
+
+Common to all Spring Boot services (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)):
+
+* **Container image**: built with `eclipse-temurin:21-jdk`, runs on `eclipse-temurin:21-jre` as a non-root user. `entrypoint.sh`
+  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
+  adds the bundled OpenTelemetry Java agent (`/otel/opentelemetry-javaagent.jar`) with the export target resolved from
+  `OTEL_EXPORT_TARGET`, `DT_ENV_URL`/`DT_API_TOKEN` or `OTEL_COLLECTOR_*` (section 6.2). OneAgent needs none of this.
+* **Logging**: `LOG_FORMAT=json` switches the console output to JSON (logstash-logback-encoder, MDC included, so `trace_id`/`span_id`
+  appear when present); anything else logs plain text.
+* **Release info**: `APP_VERSION` and `DEPLOYMENT_ENV` are exposed at `/actuator/info` and in JSON logs. Health: `/actuator/health`.
+* **Feature flags**: `FLAG_SERVICE_URL` (default `http://localhost:8200`) is polled every `FLAG_POLL_INTERVAL_SECONDS` (default 5);
+  the client fails open (unreachable means every flag is off) and logs `feature flag <key> changed: ...` on every change.
+* **PostgreSQL**: `SPRING_PROFILES_ACTIVE=postgres` uses `jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:policymanagement}`
+  with `DB_USER`/`DB_PASSWORD` (default `lakeside`/`lakeside`), `ddl-auto=update` and a Hikari pool of at most 10 connections.
+  Without a profile the embedded H2 database is used as before. Sample data is only loaded into empty tables.

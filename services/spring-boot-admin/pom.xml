@@ -22,6 +22,7 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 		<java.version>21</java.version>
+		<logstash-logback-encoder.version>8.0</logstash-logback-encoder.version>
 
 		<!-- Other Dependency Versions -->
 		<spring-boot-admin-starter-server.version>3.3.4</spring-boot-admin-starter-server.version>
@@ -41,6 +42,16 @@
 			<groupId>de.codecentric</groupId>
 			<artifactId>spring-boot-admin-starter-server</artifactId>
 			<version>${spring-boot-admin-starter-server.version}</version>
+		</dependency>
+		<!-- Dynatrace demo additions: /actuator/health, JSON logging -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>net.logstash.logback</groupId>
+			<artifactId>logstash-logback-encoder</artifactId>
+			<version>${logstash-logback-encoder.version}</version>
 		</dependency>
 	</dependencies>
 

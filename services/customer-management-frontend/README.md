@@ -25,3 +25,19 @@ Run the command `npm start` in order to launch the Customer Management frontend.
 To discover the location of the backend services, two variables are used (see [.env](.env)). They can be overridden using environment variables. When running in production, [React Env](https://github.com/andrewmclagan/react-env) can be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
 
 To stop the application press `Ctrl+C` in the shell that was used to start the application and close the corresponding browser tab. Note that this only stops the Customer Management frontend but not the Customer Self-Service backend or the Customer Management backend.
+
+## Dynatrace demo extensions
+
+The app runs behind the [web-gateway](../web-gateway) (port 8001) and uses relative base URLs. Defaults live in [env.defaults](env.defaults), a tracked copy of `.env` (the repo's `.gitignore` excludes `.env`, so run `cp env.defaults .env` for local development); at container start [entrypoint.sh](entrypoint.sh) (run from `/docker-entrypoint.d/`) writes `__ENV.js` from those defaults overlaid with `REACT_APP_*` container variables.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND` | `/api/self-service` | Customer self-service backend (login, create customer) |
+| `REACT_APP_CUSTOMER_MANAGEMENT_BACKEND` | `/api/customer-management` | Customer management API plus notifications and chat over SockJS/STOMP at `<base>/ws` (made absolute in `src/urls.js`; the gateway upgrades the WebSocket) |
+| `REACT_APP_POLICY_MANAGEMENT_FRONTEND` | `:8002` | Link to the underwriter console. `:PORT` means "this page's host on PORT" (the gateway layout). Set a full URL when the consoles use different hostnames. |
+
+For `npm start`, the CRA dev server proxies `/api` to a gateway at `http://localhost:8000`. Absolute URLs (for example `http://localhost:8100`) also work.
+
+Test ids for `browser-traffic`: `customer-search` (search input) and `customer-row` (each row of the customer table).
+
+Docker: the build stage is `node:20-bookworm-slim` (webpack 5, no OpenSSL workaround) and the runtime is `nginx:1.27-alpine` with an SPA fallback, `/health` and port 80. The nginx master runs as root (needed for port 80) and the workers run as `nginx`.

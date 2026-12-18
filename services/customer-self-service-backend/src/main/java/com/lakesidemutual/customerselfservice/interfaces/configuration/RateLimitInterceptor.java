@@ -79,7 +79,12 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object object) throws Exception {
 
+		// Behind the web-gateway every request has the gateway's address, so prefer the original client address.
 		String clientRemoteAddr = request.getRemoteAddr();
+		String forwardedFor = request.getHeader("X-Forwarded-For");
+		if (forwardedFor != null && !forwardedFor.isBlank()) {
+			clientRemoteAddr = forwardedFor.split(",")[0].trim();
+		}
 
 		boolean overLimit = requestRateLimiter.overLimitWhenIncremented(clientRemoteAddr);
 

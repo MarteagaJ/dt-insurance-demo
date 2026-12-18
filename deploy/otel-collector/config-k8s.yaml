@@ -1,0 +1,80 @@
+# Dynatrace OTel Collector: Kubernetes variant (gateway Deployment, see k8s/otel-collector.yaml).
+# Same pipeline as config.yaml plus k8sattributes (pod/workload/namespace enrichment, including
+# the metadata.dynatrace.com/* pod annotations the Helm chart and the Dynatrace Operator set).
+# Needs the RBAC in k8s/otel-collector.yaml.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  k8sattributes:
+    auth_type: serviceAccount
+    passthrough: false
+    extract:
+      metadata:
+        - k8s.pod.name
+        - k8s.pod.uid
+        - k8s.deployment.name
+        - k8s.statefulset.name
+        - k8s.namespace.name
+        - k8s.node.name
+        - k8s.cluster.uid
+        - k8s.container.name
+      labels:
+        - from: pod
+          key: app.kubernetes.io/version
+          tag_name: service.version
+      annotations:
+        - from: pod
+          key_regex: metadata.dynatrace.com/(.*)
+          tag_name: $$1
+    pod_association:
+      - sources:
+          - from: resource_attribute
+            name: k8s.pod.ip
+      - sources:
+          - from: resource_attribute
+            name: k8s.pod.uid
+      - sources:
+          - from: connection
+  # Dynatrace only accepts delta temporality for OTLP metrics.
+  cumulativetodelta: {}
+  batch:
+    send_batch_size: 1000
+    send_batch_max_size: 1000
+    timeout: 5s
+
+exporters:
+  otlp_http:
+    endpoint: ${env:DT_ENV_URL}/api/v2/otlp
+    headers:
+      Authorization: "Api-Token ${env:DT_API_TOKEN}"
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, batch]
+      exporters: [otlp_http]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, cumulativetodelta, batch]
+      exporters: [otlp_http]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, batch]
+      exporters: [otlp_http]

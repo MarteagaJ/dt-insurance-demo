@@ -1,0 +1,9 @@
+node_modules
+npm-debug.log*
+.DS_Store
+.git
+.env
+*.md
+Dockerfile
+.dockerignore
+flag-state*.json

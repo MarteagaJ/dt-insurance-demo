@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.jms.annotation.EnableJms;
 
 /**
@@ -12,6 +13,7 @@ import org.springframework.jms.annotation.EnableJms;
  * is one of the functional/system/application Bounded Contexts of Lakeside Mutual.
  */
 @SpringBootApplication
+@EnableScheduling
 @EnableJms
 public class PolicyManagementApplication implements BoundedContext {
 	private static Logger logger = LoggerFactory.getLogger(PolicyManagementApplication.class);

@@ -1,0 +1,56 @@
+# Dynatrace OTel Collector: Docker / VM variant (docker compose profile `otel-collector`).
+# Receives OTLP from the services (OTEL_EXPORT_TARGET=collector or auto + OTEL_COLLECTOR_ENDPOINT)
+# and forwards to Dynatrace via OTLP/HTTP.
+#
+# Required env: DT_ENV_URL (https://<env-id>.live.dynatrace.com, no trailing slash)
+#               DT_API_TOKEN (scopes: openTelemetryTrace.ingest, metrics.ingest, logs.ingest)
+# Image: ghcr.io/dynatrace/dynatrace-otel-collector/dynatrace-otel-collector:0.63.0
+# For Kubernetes use config-k8s.yaml (adds k8sattributes) or k8s/otel-collector.yaml.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  # Dynatrace only accepts delta temporality for OTLP metrics. The services already send delta,
+  # but this converts any cumulative series (for example with OTEL_COLLECTOR_METRICS_TEMPORALITY=cumulative).
+  cumulativetodelta: {}
+  batch:
+    send_batch_size: 1000
+    send_batch_max_size: 1000
+    timeout: 5s
+
+exporters:
+  # `otlp_http` is the current name of the OTLP/HTTP exporter (formerly `otlphttp`).
+  otlp_http:
+    endpoint: ${env:DT_ENV_URL}/api/v2/otlp
+    headers:
+      Authorization: "Api-Token ${env:DT_API_TOKEN}"
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, cumulativetodelta, batch]
+      exporters: [otlp_http]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http]

@@ -54,3 +54,7 @@ credentials
 dynakube-secret*.yaml
 .env.*
 !.env.example
+
+# Local (non-container) runs: scripts/run-local.sh
+.local-logs/
+.local-data/

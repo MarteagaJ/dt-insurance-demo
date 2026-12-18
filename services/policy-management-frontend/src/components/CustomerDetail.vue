@@ -91,6 +91,7 @@ import { getCustomer, computeRiskFactor, getCustomerPolicies } from '../api'
 import CustomerProfile from '@/components/CustomerProfile'
 import Policy from '@/components/Policy'
 import ErrorMessage from '@/components/ErrorMessage'
+import { customerManagementFrontend } from '@/config'
 
 export default {
   name: 'CustomerDetail',
@@ -131,7 +132,7 @@ export default {
       this.open = false
     },
     openCustomerManagement() {
-      window.location = `http://localhost:3020/customers/${
+      window.location = `${customerManagementFrontend}/customers/${
         this.customer.customerId
       }`
     },

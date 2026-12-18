@@ -47,3 +47,18 @@ curl http://localhost:8100/actuator/health
 ```
 
 See the [Spring Boot Admin documentation](http://codecentric.github.io/spring-boot-admin/2.1.0) to learn more about the different capabilities and configuration options.
+
+## Dynatrace demo extensions
+
+This optional admin UI has no database and no feature flags.
+
+
+Common to all Spring Boot services (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)):
+
+* **Container image**: built with `eclipse-temurin:21-jdk`, runs on `eclipse-temurin:21-jre` as a non-root user. `entrypoint.sh`
+  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
+  adds the bundled OpenTelemetry Java agent (`/otel/opentelemetry-javaagent.jar`) with the export target resolved from
+  `OTEL_EXPORT_TARGET`, `DT_ENV_URL`/`DT_API_TOKEN` or `OTEL_COLLECTOR_*` (section 6.2). OneAgent needs none of this.
+* **Logging**: `LOG_FORMAT=json` switches the console output to JSON (logstash-logback-encoder, MDC included, so `trace_id`/`span_id`
+  appear when present); anything else logs plain text.
+* **Release info**: `APP_VERSION` and `DEPLOYMENT_ENV` are exposed at `/actuator/info` and in JSON logs. Health: `/actuator/health`.

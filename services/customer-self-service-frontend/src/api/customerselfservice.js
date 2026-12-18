@@ -5,6 +5,7 @@
  * @flow
  */
 import { customerSelfServiceBackend as backend } from "../config"
+import { rebaseLink } from "../urls"
 import {
   postJson,
   getAuthenticatedJson,
@@ -88,8 +89,10 @@ export function changeAddress(
   address: Address
 ): Promise<Address> {
   // Instead of assembling the URL to change the address ourselves,
-  // we use the one provided in the customer response.
-  const url = customer._links["address.change"].href
+  // we use the one provided in the customer response. The backend does not
+  // know the gateway prefix (e.g. /api/self-service), so the link is rebased
+  // onto the configured backend base URL.
+  const url = rebaseLink(customer._links["address.change"].href, backend)
   return putAuthenticatedJson(url, token, address)
 }
 

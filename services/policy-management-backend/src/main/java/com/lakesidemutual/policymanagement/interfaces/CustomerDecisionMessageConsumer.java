@@ -27,6 +27,7 @@ import com.lakesidemutual.policymanagement.domain.policy.PolicyId;
 import com.lakesidemutual.policymanagement.domain.policy.PolicyPeriod;
 import com.lakesidemutual.policymanagement.domain.policy.PolicyType;
 import com.lakesidemutual.policymanagement.domain.policy.UpdatePolicyEvent;
+import com.lakesidemutual.policymanagement.infrastructure.BillingClient;
 import com.lakesidemutual.policymanagement.infrastructure.CustomerCoreRemoteProxy;
 import com.lakesidemutual.policymanagement.infrastructure.CustomerSelfServiceMessageProducer;
 import com.lakesidemutual.policymanagement.infrastructure.InsuranceQuoteRequestRepository;
@@ -58,6 +59,9 @@ public class CustomerDecisionMessageConsumer {
 
 	@Autowired
 	private CustomerCoreRemoteProxy customerCoreRemoteProxy;
+
+	@Autowired
+	private BillingClient billingClient;
 
 	@JmsListener(destination = "${customerDecisionEvent.queueName}")
 	public void receiveCustomerDecision(final Message<CustomerDecisionEvent> message) {
@@ -97,6 +101,8 @@ public class CustomerDecisionMessageConsumer {
 				PolicyAggregateRoot policy = createPolicyForInsuranceQuoteRequest(insuranceQuoteRequest);
 				String policyId = policy.getId().getId();
 				policyRepository.save(policy);
+				billingClient.openFirstInvoiceAsync(policy.getCustomerId().getId(), policyId,
+						policy.getInsurancePremium().getAmount(), policy.getInsurancePremium().getCurrency().getCurrencyCode());
 				Date policyCreationDate = new Date();
 				insuranceQuoteRequest.finalizeQuote(policyId, policyCreationDate);
 

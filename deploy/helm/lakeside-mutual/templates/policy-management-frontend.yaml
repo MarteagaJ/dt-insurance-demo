@@ -1,0 +1,13 @@
+{{- /* policy-management-frontend: Vue / nginx, container port 80 (underwriter console). */}}
+{{- $svc := .Values.policyManagementFrontend }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.meta" (dict "root" . "name" "policy-management-frontend") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "VUE_APP_POLICY_MANAGEMENT_BACKEND" "/api/policy"
+      "VUE_APP_CUSTOMER_MANAGEMENT_FRONTEND" (include "lakeside.link.agents" .)
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "policy-management-frontend" "svc" $svc "env" $env "component" "frontend"
+      "probeType" "nginx" "healthPath" "/"
+      "ports" (list (dict "name" "http" "port" 80))) }}
+{{- end }}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Console logging for customer-self-service-backend.
+	LOG_FORMAT=json: one JSON object per line (logstash-logback-encoder). All MDC entries are included, so trace_id /
+	span_id (OpenTelemetry agent) and dt.trace_id / dt.span_id (OneAgent log enrichment) appear when present.
+	Otherwise: plain text.
+-->
+<configuration>
+	<include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+	<springProperty scope="context" name="serviceName" source="spring.application.name" defaultValue="customer-self-service-backend"/>
+	<springProperty scope="context" name="serviceVersion" source="app.version" defaultValue="unknown"/>
+	<springProperty scope="context" name="deploymentEnvironment" source="app.environment" defaultValue="demo"/>
+
+	<appender name="TEXT" class="ch.qos.logback.core.ConsoleAppender">
+		<filter class="com.lakesidemutual.customerselfservice.logging.LogFormatFilter">
+			<format>text</format>
+		</filter>
+		<encoder>
+			<pattern>${CONSOLE_LOG_PATTERN}</pattern>
+			<charset>${CONSOLE_LOG_CHARSET}</charset>
+		</encoder>
+	</appender>
+
+	<appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+		<filter class="com.lakesidemutual.customerselfservice.logging.LogFormatFilter">
+			<format>json</format>
+		</filter>
+		<encoder class="net.logstash.logback.encoder.LogstashEncoder">
+			<customFields>{"service.name":"${serviceName}","service.version":"${serviceVersion}","deployment.environment":"${deploymentEnvironment}"}</customFields>
+		</encoder>
+	</appender>
+
+	<root level="INFO">
+		<appender-ref ref="TEXT"/>
+		<appender-ref ref="JSON"/>
+	</root>
+</configuration>

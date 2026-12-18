@@ -1,0 +1,2 @@
+# Must match the Playwright version of the base image (mcr.microsoft.com/playwright/python:v1.49.1-noble).
+playwright==1.49.1

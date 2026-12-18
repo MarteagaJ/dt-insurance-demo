@@ -1,0 +1,14 @@
+{{- /* customer-self-service-frontend: React / nginx, container port 80. Runtime env via react-env. */}}
+{{- $svc := .Values.customerSelfServiceFrontend }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.meta" (dict "root" . "name" "customer-self-service-frontend") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND" "/api/self-service"
+      "REACT_APP_POLICY_MANAGEMENT_BACKEND" "/api/policy"
+      "REACT_APP_CUSTOMER_MANAGEMENT_BACKEND" "/api/customer-management"
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "customer-self-service-frontend" "svc" $svc "env" $env "component" "frontend"
+      "probeType" "nginx" "healthPath" "/"
+      "ports" (list (dict "name" "http" "port" 80))) }}
+{{- end }}

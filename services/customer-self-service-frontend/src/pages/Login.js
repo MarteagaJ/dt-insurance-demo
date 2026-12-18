@@ -96,6 +96,7 @@ class Login extends React.Component<Props, State> {
                 iconPosition="left"
                 placeholder="Email Address"
                 value={this.state.email}
+                input={{ "data-testid": "login-email" }}
               />
               <Form.Input
                 name="password"
@@ -105,9 +106,12 @@ class Login extends React.Component<Props, State> {
                 placeholder="Password"
                 type="password"
                 value={this.state.password}
+                input={{ "data-testid": "login-password" }}
               />
               <Button
                 primary
+                type="submit"
+                data-testid="login-submit"
                 onClick={this.onSubmit}
                 size="large"
                 fluid={true}

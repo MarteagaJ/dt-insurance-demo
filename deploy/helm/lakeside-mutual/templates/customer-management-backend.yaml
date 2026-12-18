@@ -1,0 +1,13 @@
+{{- /* customer-management-backend: Java 21 / Spring Boot 3, port 8100 (docs/ARCHITECTURE.md §1). */}}
+{{- $svc := .Values.customerManagementBackend }}
+{{- if $svc.enabled }}
+{{- $ctx := dict "root" . "name" "customer-management-backend" "dbName" "customermanagement" }}
+{{- $env := include "lakeside.env.java" $ctx | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "CUSTOMERCORE_APIKEY" .Values.app.customerCoreApiKey
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "customer-management-backend" "svc" $svc "env" $env "component" "backend"
+      "probeType" "java" "healthPath" "/actuator/health" "dtSecret" true "db" true
+      "ports" (list (dict "name" "http" "port" 8100))) }}
+{{- end }}

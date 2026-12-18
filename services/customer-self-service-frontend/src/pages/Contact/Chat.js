@@ -5,6 +5,7 @@ import { Segment, Header, Loader, Message } from "semantic-ui-react"
 import SockJsClient from "react-stomp"
 import ChatRoom from "../../components/ChatRoom"
 import { customerManagementBackend } from "../../config"
+import { absoluteUrl } from "../../urls"
 import errorMessages from "../../errorMessages"
 
 type ReactRef<ElementType: React.ElementType> = {
@@ -85,7 +86,7 @@ export default class Chat extends React.Component<Props, State> {
           possible.
         </p>
         <SockJsClient
-          url={`${customerManagementBackend}/ws`}
+          url={absoluteUrl(customerManagementBackend, "/ws")}
           topics={["/topic/messages"]}
           onMessage={(message) => {
             if (customer.customerId === message.customerId) {

@@ -1,0 +1,341 @@
+# Lakeside Mutual for Dynatrace: default values.
+#
+# Contract: docs/ARCHITECTURE.md. Resource names are the service names from §1 (no release prefix),
+# so install one release per namespace, e.g.:
+#
+#   helm upgrade --install lakeside deploy/helm/lakeside-mutual -n lakeside-mutual --create-namespace \
+#     --set dynatrace.envUrl=https://abc12345.live.dynatrace.com --set dynatrace.apiToken=dt0c01....
+#
+# Overlays: values-eks.yaml, values-k3s.yaml, values-otel-only.yaml.
+
+global:
+  image:
+    # Images are <registry>/<service-name>:<tag> (built by .github/workflows/build-images.yml).
+    registry: ghcr.io/marteagaj/dt-insurance-demo
+    # `latest` tracks main. Pin a short SHA or a semver tag for real release tracking in Dynatrace.
+    tag: latest
+    pullPolicy: Always
+    # GHCR packages are private until made public once (Package settings > Change visibility).
+    # Otherwise create a docker-registry Secret and list it here, e.g. [{name: ghcr-pull}].
+    pullSecrets: []
+  # APP_VERSION / DT_RELEASE_VERSION / app.kubernetes.io/version. Empty = image tag
+  # (or Chart.appVersion when the tag is `latest`).
+  appVersion: ""
+  deploymentEnv: demo        # DEPLOYMENT_ENV -> deployment.environment
+  releaseStage: ""           # DT_RELEASE_STAGE (empty = deploymentEnv)
+  logFormat: json            # LOG_FORMAT
+  # Adds metadata.dynatrace.com/* pod annotations (service.name, service.version, ...). The
+  # Dynatrace OTel Collector's k8sattributes processor turns them into resource attributes.
+  dynatraceMetadataAnnotations: true
+  podAnnotations: {}         # added to every app pod (per-service podAnnotations win)
+  podLabels: {}
+  podSecurityContext: {}
+  securityContext: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# Dynatrace connection (docs/ARCHITECTURE.md §6.1). Used for OTel direct export, flag-change
+# events (events.ingest) and business events. OneAgent itself comes from the Dynatrace Operator
+# (deploy/dynatrace/), which uses its own tokens.
+# ---------------------------------------------------------------------------
+dynatrace:
+  envUrl: ""                 # https://<env-id>.live.dynatrace.com (no trailing slash, not the .apps URL)
+  # Scopes: openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest, bizevents.ingest
+  apiToken: ""
+  # Use a pre-created Secret instead (keys DT_ENV_URL, DT_API_TOKEN, optional OTEL_COLLECTOR_HEADERS):
+  #   kubectl -n lakeside-mutual create secret generic dt-creds --from-literal=DT_ENV_URL=... --from-literal=DT_API_TOKEN=...
+  existingSecret: ""
+
+# ---------------------------------------------------------------------------
+# OpenTelemetry (docs/ARCHITECTURE.md §6.2)
+# ---------------------------------------------------------------------------
+otel:
+  # auto | dynatrace | collector | none.  auto = collector if collectorEndpoint is set,
+  # else dynatrace if envUrl + apiToken are set, else none.
+  exportTarget: auto
+  # Intermediary collector: Dynatrace OTel Collector (deploy/otel-collector/k8s, http://otel-collector:4318),
+  # a BindPlane agent/gateway OTLP receiver, or the DynaKube telemetryIngest service
+  # (http://dynakube-telemetry-ingest.dynatrace.svc:4318).
+  collectorEndpoint: ""
+  collectorProtocol: http/protobuf   # http/protobuf | grpc
+  # Extra headers to the collector (W3C list "k=v,k2=v2"); stored in the Dynatrace Secret.
+  collectorHeaders: ""
+  # Set to "cumulative" only if the collector converts to delta (cumulativetodelta).
+  collectorMetricsTemporality: ""
+  # OTel-only mode: Java/Node/.NET load OTel auto-instrumentation. Keep false when OneAgent is injected.
+  autoInstrumentation: false
+  # Adds OTEL_RESOURCE_ATTRIBUTES with k8s.pod.name / k8s.namespace.name / k8s.node.name.
+  k8sResourceAttributes: true
+
+bizevents:
+  enabled: true              # BIZEVENTS_ENABLED (needs envUrl + apiToken with bizevents.ingest)
+
+# Application settings shared by several services (§3, §4).
+app:
+  customerCoreApiKey: b318ad736c6c844b   # CUSTOMERCORE_APIKEY (upstream demo key)
+  autoQuoteResponse: true                # AUTO_QUOTE_RESPONSE (policy-management-backend)
+  fraudApprovalThreshold: 0.7            # FRAUD_APPROVAL_THRESHOLD (claims-service)
+
+# Settings for every Spring Boot service.
+java:
+  springProfilesActive: postgres
+  # Extra env for every Java service, e.g. JVM sizing. Check the service Dockerfiles first:
+  # they may already use JAVA_TOOL_OPTIONS for the optional OTel Java agent.
+  extraEnv: {}
+  #   JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=70"
+
+# ---------------------------------------------------------------------------
+# Database: one PostgreSQL 16, one database per service.
+# ---------------------------------------------------------------------------
+database:
+  username: lakeside
+  password: lakeside
+  existingSecret: ""         # Secret with the password (key below) instead of `password`
+  passwordKey: DB_PASSWORD
+
+postgres:
+  enabled: true              # false = use externalDatabase (e.g. Amazon RDS for PostgreSQL 16)
+  image: postgres:16
+  maxConnections: 200
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""         # empty = cluster default (gp2/gp3 on EKS, local-path on k3s)
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+
+externalDatabase:
+  host: ""                   # e.g. lakeside.xxxxxx.us-east-1.rds.amazonaws.com
+  port: 5432
+  # Run a Job that creates the six databases (needs CREATE DATABASE, which the RDS master user has).
+  createDatabases: true
+  adminDatabase: postgres
+  sslmode: prefer            # for the init Job only. The services connect without TLS: on RDS for
+                             # PostgreSQL 15+ set rds.force_ssl=0 in the DB parameter group.
+
+# ---------------------------------------------------------------------------
+# Services. Common keys per service:
+#   enabled, replicas, image {repository, tag, pullPolicy}, resources, extraEnv {},
+#   podAnnotations {}, nodeSelector, tolerations, affinity, podSecurityContext, securityContext,
+#   readinessProbe / livenessProbe / startupProbe (full probe objects replace the defaults:
+#   Java = startup+readiness on /actuator/health, liveness TCP; new services = GET /health).
+# ---------------------------------------------------------------------------
+customerCore:
+  enabled: true
+  replicas: 1
+  resources: &javaResources
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  extraEnv: {}
+  podAnnotations: {}
+
+customerManagementBackend:
+  enabled: true
+  replicas: 1
+  resources: *javaResources
+  extraEnv: {}
+  podAnnotations: {}
+
+customerSelfServiceBackend:
+  enabled: true
+  replicas: 1
+  resources: *javaResources
+  extraEnv: {}
+  podAnnotations: {}
+
+policyManagementBackend:
+  # Hosts the embedded ActiveMQ broker: keep replicas at 1.
+  enabled: true
+  replicas: 1
+  resources: *javaResources
+  extraEnv: {}
+  podAnnotations: {}
+
+springBootAdmin:
+  # Optional admin UI (kubectl port-forward svc/spring-boot-admin 9000). Also toggles
+  # SPRING_BOOT_ADMIN_CLIENT_ENABLED in the Java backends.
+  enabled: false
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+  extraEnv: {}
+
+riskManagementServer:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 384Mi}
+  extraEnv: {}
+
+featureFlagService:
+  enabled: true
+  replicas: 1                # keep 1: flag state is per pod
+  pollIntervalSeconds: 5     # FLAG_POLL_INTERVAL_SECONDS for every backend
+  stateFile: /data/flags-state.json        # FLAG_STATE_FILE (directory is a volume)
+  eventEntitySelector: ""    # DT_EVENT_ENTITY_SELECTOR (empty = service default, §5.1)
+  chaosSchedule: ""          # CHAOS_SCHEDULE (empty = no automatic problems)
+  persistence:
+    enabled: false           # false = emptyDir (survives container restarts, not rescheduling)
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  extraEnv: {}
+
+quoteRatingService:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 384Mi}   # quote.cpuSpike saturates one core
+  extraEnv: {}
+
+claimsService:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  extraEnv: {}
+
+fraudDetectionService:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 160Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  extraEnv: {}
+
+billingService:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  extraEnv: {}
+
+paymentGatewayMock:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  extraEnv: {}
+
+customerSelfServiceFrontend:
+  enabled: true
+  replicas: 1
+  resources: &nginxResources
+    requests: {cpu: 25m, memory: 48Mi}
+    limits: {cpu: 250m, memory: 192Mi}
+  extraEnv: {}
+
+customerManagementFrontend:
+  enabled: true
+  replicas: 1
+  resources: *nginxResources
+  extraEnv: {}
+
+policyManagementFrontend:
+  enabled: true
+  replicas: 1
+  resources: *nginxResources
+  extraEnv: {}
+
+# ---------------------------------------------------------------------------
+# Edge: web-gateway (docs/ARCHITECTURE.md §2)
+# ---------------------------------------------------------------------------
+gateway:
+  enabled: true
+  replicas: 1
+  # Manual RUM snippet (<script ...>) the gateway injects into HTML. Leave empty when OneAgent
+  # (cloudNativeFullStack / applicationMonitoring) injects RUM into nginx automatically.
+  rumSnippet: ""
+  # NGINX_RESOLVER: DNS server(s) nginx uses to re-resolve upstreams. Empty/auto = nameservers from
+  # /etc/resolv.conf (kube-dns); the gateway also qualifies short service names with the pod's
+  # <namespace>.svc.<cluster-domain> search domain.
+  nginxResolver: ""
+  service:
+    type: LoadBalancer       # LoadBalancer | NodePort | ClusterIP
+    # Service port per audience (container ports are 8000-8003).
+    ports:
+      portal: 80             # -> 8000 customer portal
+      agents: 8081           # -> 8001 call-center console
+      underwriters: 8082     # -> 8002 underwriter console
+      flags: 8083            # -> 8003 feature flags / problem control panel
+    nodePorts:               # only for type NodePort (empty = auto-assigned)
+      portal: ""
+      agents: ""
+      underwriters: ""
+      flags: ""
+    annotations: {}          # e.g. AWS LB Controller / cloud LB annotations (see values-eks.yaml)
+    loadBalancerSourceRanges: []   # restrict who can reach the LB, e.g. ["203.0.113.0/24"]
+    loadBalancerClass: ""
+    externalTrafficPolicy: ""
+  # Cross-console links. Empty = derived from service.ports (":8082") or ingress hosts.
+  links:
+    agents: ""
+    underwriters: ""
+  ingress:
+    enabled: false
+    className: ""            # e.g. nginx, alb, traefik
+    annotations: {}
+    hosts:                   # one host per audience; empty = no rule
+      portal: ""             # e.g. portal.demo.example.com
+      agents: ""
+      underwriters: ""
+      flags: ""
+    tls: []
+    #  - secretName: lakeside-tls
+    #    hosts: [portal.demo.example.com, agents.demo.example.com]
+  resources:
+    requests: {cpu: 50m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 192Mi}
+  extraEnv: {}
+  podAnnotations: {}
+
+# ---------------------------------------------------------------------------
+# Continuous load
+# ---------------------------------------------------------------------------
+loadGenerator:
+  enabled: true
+  replicas: 1
+  targetBaseUrl: http://web-gateway:8000     # TARGET_BASE_URL (in-cluster, gateway port 8000)
+  agentConsoleUrl: http://web-gateway:8001   # AGENT_CONSOLE_URL
+  loadShape: diurnal         # LOAD_SHAPE: diurnal (24h sine MIN..MAX users) | constant
+  minUsers: 5                # MIN_USERS
+  maxUsers: 25               # MAX_USERS
+  users: 10                  # LOCUST_USERS (used by loadShape: constant)
+  spawnRate: 1               # LOCUST_SPAWN_RATE
+  service:
+    type: ClusterIP          # LoadBalancer on k3s to reach the Locust UI on :8089
+    port: 8089
+    nodePort: ""
+    annotations: {}
+    loadBalancerSourceRanges: []
+  resources:
+    requests: {cpu: 200m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  extraEnv: {}
+
+browserTraffic:
+  enabled: true
+  replicas: 1
+  targetBaseUrl: http://web-gateway:8000
+  agentConsoleUrl: http://web-gateway:8001
+  concurrency: 2             # BROWSER_CONCURRENCY
+  pauseSeconds: 5            # BROWSER_PAUSE_SECONDS
+  shmSize: 1Gi               # /dev/shm for Chromium
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {cpu: "2", memory: 2Gi}
+  extraEnv: {}

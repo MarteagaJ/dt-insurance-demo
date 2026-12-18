@@ -1,0 +1,13 @@
+{{- /* risk-management-server: Node.js gRPC, port 50051 (TCP probes: no HTTP endpoint). */}}
+{{- $svc := .Values.riskManagementServer }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.backend" (dict "root" . "name" "risk-management-server") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "ACTIVEMQ_HOST" "policy-management-backend"
+      "ACTIVEMQ_PORT" "61613"
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "risk-management-server" "svc" $svc "env" $env "component" "backend"
+      "probeType" "tcp" "dtSecret" true
+      "ports" (list (dict "name" "grpc" "port" 50051))) }}
+{{- end }}

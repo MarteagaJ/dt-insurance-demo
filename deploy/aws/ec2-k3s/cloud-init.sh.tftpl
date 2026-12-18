@@ -1,0 +1,48 @@
+#!/bin/bash
+# EC2 user data, rendered by Terraform templatefile() (main.tf). Runs once at first boot as root.
+# Reads the Dynatrace tokens from SSM Parameter Store, clones the repo and runs bootstrap.sh, which
+# installs k3s (Traefik disabled, ServiceLB serves the gateway), helm, the Dynatrace Operator +
+# DynaKube and the lakeside-mutual chart with values-k3s.yaml.
+# Log: /var/log/lakeside-bootstrap.log
+set -euo pipefail
+exec > >(tee -a /var/log/lakeside-bootstrap.log) 2>&1
+echo "[cloud-init] start $(date -Is)"
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y --no-install-recommends git curl ca-certificates jq
+snap install aws-cli --classic || true
+AWS=/snap/bin/aws
+
+param() {
+  local value
+  value="$($AWS ssm get-parameter --region "${aws_region}" --with-decryption --name "$1" --query Parameter.Value --output text)"
+  if [ "$value" = "none" ]; then value=""; fi
+  printf '%s' "$value"
+}
+
+for attempt in 1 2 3 4 5 6; do
+  if DT_OPERATOR_TOKEN="$(param "${ssm_prefix}/dt_operator_token")"; then break; fi
+  echo "[cloud-init] SSM not reachable yet (attempt $attempt), retrying"; sleep 10
+done
+DT_INGEST_TOKEN="$(param "${ssm_prefix}/dt_ingest_token")"
+DT_API_TOKEN="$(param "${ssm_prefix}/dt_api_token")"
+export DT_OPERATOR_TOKEN DT_INGEST_TOKEN DT_API_TOKEN
+
+export DT_ENV_URL="${dt_env_url}"
+export CLUSTER_NAME="${cluster_name}"
+export DYNAKUBE_MODE="${dynakube_mode}"
+export IMAGE_TAG="${image_tag}"
+export K3S_VERSION="${k3s_version}"
+export HELM_EXTRA_ARGS="${helm_extra_args}"
+export REPO_URL="${repo_url}"
+export REPO_BRANCH="${repo_branch}"
+export REPO_DIR=/opt/dt-insurance-demo
+export HOME=/root
+
+if [ ! -d "$REPO_DIR/.git" ]; then
+  git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$REPO_DIR"
+fi
+
+bash "$REPO_DIR/deploy/aws/ec2-k3s/bootstrap.sh"
+echo "[cloud-init] done $(date -Is)"

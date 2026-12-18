@@ -1,10 +1,12 @@
-const policyManagementBackend =
-  window.__ENV ? window.__ENV.VUE_APP_POLICY_MANAGEMENT_BACKEND :
-    process.env.VUE_APP_POLICY_MANAGEMENT_BACKEND
+import { policyManagementBackend } from './config'
+import { rebaseLink } from './urls'
 
+// Pagination links (_links.prev/next.href) come from the backend, which does
+// not know the gateway prefix (e.g. /api/policy); rebase them onto the
+// configured backend base URL.
 export async function getCustomers(link, filter) {
   if (link) {
-    return getJson(link)
+    return getJson(rebaseLink(link, policyManagementBackend))
   } else {
     return getJson(
       `${policyManagementBackend}/customers?filter=${filter || ''}`
@@ -58,7 +60,7 @@ export async function respondToInsuranceQuoteRequest(
 
 export async function getPolicies(link) {
   if (link) {
-    return getJson(link)
+    return getJson(rebaseLink(link, policyManagementBackend))
   } else {
     return getJson(`${policyManagementBackend}/policies?expand=customer`)
   }

@@ -1,0 +1,84 @@
+# Rendered by the nginx image's envsubst step into /etc/nginx/conf.d/gateway.conf.
+# ${VAR} placeholders are environment variables (defaults in the Dockerfile,
+# resolver and domain suffix filled in by /docker-entrypoint.d/05-gateway-env.envsh).
+# Plain $name tokens are nginx variables.
+
+# Runtime DNS for upstreams given as variables: Docker's embedded DNS
+# (127.0.0.11) in compose, kube-dns in Kubernetes (auto-detected).
+resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+resolver_timeout 5s;
+
+# Upstream addresses (host:port), resolved per request.
+map $host $gw_up_self_service_frontend       { default "${UPSTREAM_SELF_SERVICE_FRONTEND}"; }
+map $host $gw_up_customer_management_frontend { default "${UPSTREAM_CUSTOMER_MANAGEMENT_FRONTEND}"; }
+map $host $gw_up_policy_management_frontend  { default "${UPSTREAM_POLICY_MANAGEMENT_FRONTEND}"; }
+map $host $gw_up_self_service                { default "${UPSTREAM_SELF_SERVICE}"; }
+map $host $gw_up_policy                      { default "${UPSTREAM_POLICY}"; }
+map $host $gw_up_customer_management         { default "${UPSTREAM_CUSTOMER_MANAGEMENT}"; }
+map $host $gw_up_quotes                      { default "${UPSTREAM_QUOTES}"; }
+map $host $gw_up_claims                      { default "${UPSTREAM_CLAIMS}"; }
+map $host $gw_up_billing                     { default "${UPSTREAM_BILLING}"; }
+map $host $gw_up_flags                       { default "${UPSTREAM_FLAGS}"; }
+
+proxy_connect_timeout ${PROXY_TIMEOUT};
+proxy_send_timeout    ${PROXY_TIMEOUT};
+proxy_read_timeout    ${PROXY_TIMEOUT};
+
+# 8000: customer portal (customer-self-service-frontend)
+server {
+    listen 8000;
+    server_name _;
+    set $gw_route "customer-self-service-frontend";
+
+    include /etc/nginx/snippets/status-locations.conf;
+    include /etc/nginx/snippets/api-locations.conf;
+
+    location / {
+        include /etc/nginx/snippets/frontend-proxy.conf;
+        proxy_pass http://$gw_up_self_service_frontend;
+    }
+}
+
+# 8001: call-center agent console (customer-management-frontend)
+server {
+    listen 8001;
+    server_name _;
+    set $gw_route "customer-management-frontend";
+
+    include /etc/nginx/snippets/status-locations.conf;
+    include /etc/nginx/snippets/api-locations.conf;
+
+    location / {
+        include /etc/nginx/snippets/frontend-proxy.conf;
+        proxy_pass http://$gw_up_customer_management_frontend;
+    }
+}
+
+# 8002: underwriter console (policy-management-frontend)
+server {
+    listen 8002;
+    server_name _;
+    set $gw_route "policy-management-frontend";
+
+    include /etc/nginx/snippets/status-locations.conf;
+    include /etc/nginx/snippets/api-locations.conf;
+
+    location / {
+        include /etc/nginx/snippets/frontend-proxy.conf;
+        proxy_pass http://$gw_up_policy_management_frontend;
+    }
+}
+
+# 8003: demo presenter control panel (feature-flag-service UI + full API)
+server {
+    listen 8003;
+    server_name _;
+    set $gw_route "feature-flag-service";
+
+    include /etc/nginx/snippets/status-locations.conf;
+
+    location / {
+        include /etc/nginx/snippets/proxy-common.conf;
+        proxy_pass http://$gw_up_flags;
+    }
+}

@@ -1,0 +1,66 @@
+# eksctl cluster for the Lakeside Mutual Dynatrace demo.
+#   eksctl create cluster -f deploy/aws/eks/cluster.yaml      (deploy.sh does this for you)
+# deploy.sh rewrites metadata.name / metadata.region from CLUSTER_NAME / AWS_REGION.
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: lakeside-mutual-demo
+  region: us-east-1
+  version: "1.35"
+  tags:
+    project: dt-insurance-demo
+    app: lakeside-mutual
+    purpose: dynatrace-demo
+    managed-by: eksctl
+
+iam:
+  # IRSA for the EBS CSI driver add-on.
+  withOIDC: true
+
+vpc:
+  # One NAT gateway is enough for a demo (eksctl's default is also Single).
+  nat:
+    gateway: Single
+  clusterEndpoints:
+    publicAccess: true
+    privateAccess: true
+
+addons:
+  - name: vpc-cni
+  - name: coredns
+  - name: kube-proxy
+  - name: eks-pod-identity-agent
+  # Needed for the postgres PersistentVolumeClaim (gp3 StorageClass created by deploy.sh).
+  - name: aws-ebs-csi-driver
+    wellKnownPolicies:
+      ebsCSIController: true
+
+managedNodeGroups:
+  - name: ng-demo
+    # 3 x m6i.large = 6 vCPU / 24 GiB: the app (~6 GiB requests), OneAgent, ActiveGate and headroom.
+    # t3.xlarge (4 vCPU / 16 GiB, burstable) is a cheaper-per-GiB alternative.
+    instanceType: m6i.large
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 3
+    minSize: 2
+    maxSize: 4
+    volumeSize: 50
+    volumeType: gp3
+    privateNetworking: true
+    # Lets a cluster-autoscaler (optional, see README) discover and scale this group.
+    propagateASGTags: true
+    labels:
+      workload: lakeside-mutual
+    tags:
+      project: dt-insurance-demo
+      k8s.io/cluster-autoscaler/enabled: "true"
+    iam:
+      withAddonPolicies:
+        autoScaler: true
+        cloudWatch: false
+
+cloudWatch:
+  clusterLogging:
+    # Control-plane logs cost money; Dynatrace covers the workloads. Enable if you need them.
+    enableTypes: []

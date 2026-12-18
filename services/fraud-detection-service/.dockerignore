@@ -1,0 +1,16 @@
+# Build context hygiene for fraud-detection-service
+.git
+.gitignore
+.dockerignore
+Dockerfile
+*.md
+bin/
+obj/
+out/
+publish/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store

@@ -1,0 +1,91 @@
+# DynaKube: cloudNativeFullStack (recommended when you can run the OneAgent DaemonSet).
+#
+#  * OneAgent on every node (host, process, network, container and log monitoring).
+#  * Code modules injected (CSI driver + webhook) into pods of the app namespace only, so the Java,
+#    Node.js, .NET, Go, Python(*) and nginx processes are traced end to end, and RUM is auto-injected
+#    by the nginx gateway.   (*) Python: OneAgent covers process/host; traces come from the OTel SDK.
+#  * ActiveGate: Kubernetes API monitoring (workloads, events), routing of agent traffic,
+#    Dynatrace API, metrics ingest and the debugging capability (Live Debugger).
+#
+# install-operator.sh replaces the placeholders: apiUrl, the namespace name `lakeside-mutual` in the
+# selectors, and the cluster name `lakeside-mutual-demo`. To apply by hand, edit them, create the
+# `dynakube` Secret (apiToken / dataIngestToken, see README.md) and `kubectl apply -f` this file.
+#
+# API: dynatrace.com/v1beta6 (Dynatrace Operator 1.11). Reference:
+# https://docs.dynatrace.com/docs/ingest-from/setup-on-k8s/reference/dynakube-parameters
+apiVersion: dynatrace.com/v1beta6
+kind: DynaKube
+metadata:
+  name: dynakube
+  namespace: dynatrace
+  annotations:
+    # Registers the cluster in Dynatrace automatically (Kubernetes app) under this name.
+    feature.dynatrace.com/automatic-kubernetes-api-monitoring: "true"
+    feature.dynatrace.com/automatic-kubernetes-api-monitoring-cluster-name: "lakeside-mutual-demo"
+spec:
+  apiUrl: https://ENVIRONMENTID.live.dynatrace.com/api
+
+  # Secret with apiToken (operator token) and dataIngestToken. Defaults to the DynaKube name.
+  tokens: dynakube
+
+  # Adds k8s + Dynatrace metadata (dt.entity.*, k8s.workload.*) to the pods' OTel/OneAgent data
+  # through /var/lib/dynatrace/enrichment (merged by the services, docs/ARCHITECTURE.md §6.3).
+  metadataEnrichment:
+    enabled: true
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: lakeside-mutual
+
+  oneAgent:
+    hostGroup: lakeside-mutual-demo
+    cloudNativeFullStack:
+      # Inject code modules only into the demo namespace (the host agent still sees all nodes).
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: lakeside-mutual
+      tolerations:
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/master
+          operator: Exists
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+          operator: Exists
+      oneAgentResources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: 500m
+          memory: 1536Mi
+
+  # Kubernetes log monitoring configuration (with cloudNativeFullStack the OneAgent collects the logs;
+  # no separate log module is deployed).
+  logMonitoring: {}
+
+  activeGate:
+    capabilities:
+      - routing
+      - kubernetes-monitoring
+      - dynatrace-api
+      - metrics-ingest
+      - debugging
+    replicas: 1
+    # Demo sizing; Dynatrace recommends more for large clusters (https://dt-url.net/26agsizes).
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+  # Optional: OTLP endpoint in the cluster (Dynatrace OTel Collector managed by the operator).
+  # Then set the chart's otel.collectorEndpoint=http://dynakube-telemetry-ingest.dynatrace.svc:4318.
+  # Needs the data ingest token scopes openTelemetryTrace.ingest, metrics.ingest, logs.ingest.
+  # telemetryIngest:
+  #   protocols: [otlp]
+  # templates:
+  #   otelCollector:
+  #     imageRef:
+  #       repository: public.ecr.aws/dynatrace/dynatrace-otel-collector
+  #       tag: 0.63.0

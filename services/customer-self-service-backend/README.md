@@ -79,3 +79,33 @@ Custom MBeans are accessible via the "Wallboard":
 
 * Click on the hexagon for Customer Self-Service. 
 * Next,  select `JVM -> JMX` on the left side of the screen. The known MBeans are then displayed on the right. Look for the entry `com.lakesidemutual.customerselfservice.infrastructure` and click on it to display the `customerCoreService` MBean.
+
+## Dynatrace demo extensions
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CUSTOMERCORE_BASEURL` | `http://localhost:8110` | Customer Core base URL |
+| `CUSTOMERCORE_APIKEY` | `b318ad736c6c844b` | API key sent to Customer Core |
+| `POLICYMANAGEMENT_TCPBROKERBINDADDRESS` | `tcp://localhost:61616` | ActiveMQ broker (embedded in policy-management-backend) |
+| `RATE_LIMIT_PER_MINUTE` | `100000` | Per-client rate limit (client = first `X-Forwarded-For` address, else the remote address). Upstream used 60. |
+
+Problem pattern `selfservice.memoryLeak` (`mbPerRequest`, default 1): a Spring MVC interceptor retains `mbPerRequest` MB per
+request in a static list (capped at about 1.5 GB), which ends in GC thrashing or an OutOfMemoryError (the JVM then exits and the
+container restarts). Switching the flag off releases the memory. The JMS health indicator is disabled, so a missing broker does
+not mark this service as DOWN.
+
+
+Common to all Spring Boot services (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)):
+
+* **Container image**: built with `eclipse-temurin:21-jdk`, runs on `eclipse-temurin:21-jre` as a non-root user. `entrypoint.sh`
+  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
+  adds the bundled OpenTelemetry Java agent (`/otel/opentelemetry-javaagent.jar`) with the export target resolved from
+  `OTEL_EXPORT_TARGET`, `DT_ENV_URL`/`DT_API_TOKEN` or `OTEL_COLLECTOR_*` (section 6.2). OneAgent needs none of this.
+* **Logging**: `LOG_FORMAT=json` switches the console output to JSON (logstash-logback-encoder, MDC included, so `trace_id`/`span_id`
+  appear when present); anything else logs plain text.
+* **Release info**: `APP_VERSION` and `DEPLOYMENT_ENV` are exposed at `/actuator/info` and in JSON logs. Health: `/actuator/health`.
+* **Feature flags**: `FLAG_SERVICE_URL` (default `http://localhost:8200`) is polled every `FLAG_POLL_INTERVAL_SECONDS` (default 5);
+  the client fails open (unreachable means every flag is off) and logs `feature flag <key> changed: ...` on every change.
+* **PostgreSQL**: `SPRING_PROFILES_ACTIVE=postgres` uses `jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:customerselfservice}`
+  with `DB_USER`/`DB_PASSWORD` (default `lakeside`/`lakeside`), `ddl-auto=update` and a Hikari pool of at most 10 connections.
+  Without a profile the embedded H2 database is used as before. Sample data is only loaded into empty tables.

@@ -15,3 +15,9 @@ body {
   max-width: 450px;
   margin-top: 8em;
 }
+
+/* compact main navigation so all entries fit the text container */
+.ui.secondary.pointing.menu.lm-nav:not(.vertical) .item {
+  padding-left: 0.75em;
+  padding-right: 0.75em;
+}

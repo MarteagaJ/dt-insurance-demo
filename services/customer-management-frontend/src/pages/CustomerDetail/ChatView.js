@@ -5,6 +5,7 @@ import * as React from "react"
 import SockJsClient from "react-stomp"
 import ChatRoom from "../../components/ChatRoom"
 import { customerManagementBackend } from "../../config"
+import { absoluteUrl } from "../../urls"
 import { Message, Loader } from "semantic-ui-react"
 import errorMessages from "../../errorMessages"
 
@@ -71,7 +72,7 @@ export default class ChatView extends React.Component<Props, State> {
     return (
       <Fragment>
         <SockJsClient
-          url={`${customerManagementBackend}/ws`}
+          url={absoluteUrl(customerManagementBackend, "/ws")}
           topics={["/topic/messages"]}
           onMessage={(message) => {
             this.props.didReceiveMessage(message)

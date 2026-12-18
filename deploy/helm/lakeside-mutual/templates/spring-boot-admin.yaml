@@ -1,0 +1,9 @@
+{{- /* spring-boot-admin: optional admin UI, port 9000. Reach it with kubectl port-forward svc/spring-boot-admin 9000. */}}
+{{- $svc := .Values.springBootAdmin }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.backend" (dict "root" . "name" "spring-boot-admin") | fromYaml }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "spring-boot-admin" "svc" $svc "env" $env "component" "admin"
+      "probeType" "java" "healthPath" "/actuator/health" "dtSecret" true
+      "ports" (list (dict "name" "http" "port" 9000))) }}
+{{- end }}

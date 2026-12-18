@@ -1,0 +1,41 @@
+{{- /*
+Optional Ingress for the gateway: one host per audience, each routed to the matching
+web-gateway Service port. Leave a host empty to skip it.
+*/}}
+{{- $gw := .Values.gateway }}
+{{- if and $gw.enabled $gw.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-gateway
+  labels:
+    {{- include "lakeside.labels" (dict "root" . "name" "web-gateway" "component" "gateway") | nindent 4 }}
+  {{- with $gw.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $gw.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with $gw.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range $key := list "portal" "agents" "underwriters" "flags" }}
+    {{- $host := index $gw.ingress.hosts $key }}
+    {{- if $host }}
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web-gateway
+                port:
+                  number: {{ index $gw.service.ports $key }}
+    {{- end }}
+    {{- end }}
+{{- end }}

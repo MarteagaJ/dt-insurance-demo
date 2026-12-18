@@ -1,0 +1,14 @@
+{{- /* quote-rating-service: Node.js / Express, port 8210 (premium rating engine). */}}
+{{- $svc := .Values.quoteRatingService }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.backend" (dict "root" . "name" "quote-rating-service") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "PORT" "8210"
+      "CUSTOMERCORE_BASEURL" "http://customer-core:8110"
+      "CUSTOMERCORE_APIKEY" .Values.app.customerCoreApiKey
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "quote-rating-service" "svc" $svc "env" $env "component" "backend"
+      "probeType" "http" "healthPath" "/health" "dtSecret" true
+      "ports" (list (dict "name" "http" "port" 8210))) }}
+{{- end }}

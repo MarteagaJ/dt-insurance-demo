@@ -1,0 +1,527 @@
+# Lakeside Mutual for Dynatrace: the whole demo (app + continuous load) in Docker Compose.
+#
+# Contract: docs/ARCHITECTURE.md (service names, ports, env vars). Deployment overview: deploy/README.md.
+#
+#   cp .env.example .env              # add DT_ENV_URL / DT_API_TOKEN (optional)
+#   docker compose up -d --build      # build all images locally and start
+#   docker compose pull && docker compose up -d   # or use the prebuilt GHCR images instead
+#
+# Profiles:
+#   (default)        app + postgres + load-generator + browser-traffic
+#   otel-collector   adds the Dynatrace OTel Collector (set OTEL_COLLECTOR_ENDPOINT=http://otel-collector:4318)
+#   admin            adds spring-boot-admin on http://localhost:9000 (set SPRING_BOOT_ADMIN_ENABLED=true)
+#   e.g. docker compose --profile otel-collector up -d
+#
+# Published ports (everything else stays on the internal network):
+#   8000 customer portal   8001 call-center console   8002 underwriter console
+#   8003 feature-flag / problem control panel          8089 Locust UI
+#
+# Sized for a 16 GB machine (about 9 GB of limits with the default profile).
+
+name: lakeside-mutual
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Version/release metadata for every container (OneAgent release detection reads DT_RELEASE_*).
+x-meta-env: &meta-env
+  APP_VERSION: ${APP_VERSION:-1.0.0}
+  DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:-demo}
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+  DT_RELEASE_VERSION: ${APP_VERSION:-1.0.0}
+  DT_RELEASE_PRODUCT: lakeside-mutual
+  DT_RELEASE_STAGE: ${DT_RELEASE_STAGE:-demo}
+
+# Variables shared by every backend container (docs/ARCHITECTURE.md §3 and §6).
+x-common-env: &common-env
+  <<: *meta-env
+  DT_ENV_URL: ${DT_ENV_URL:-}
+  DT_API_TOKEN: ${DT_API_TOKEN:-}
+  OTEL_EXPORT_TARGET: ${OTEL_EXPORT_TARGET:-auto}
+  OTEL_COLLECTOR_ENDPOINT: ${OTEL_COLLECTOR_ENDPOINT:-}
+  OTEL_COLLECTOR_PROTOCOL: ${OTEL_COLLECTOR_PROTOCOL:-http/protobuf}
+  OTEL_COLLECTOR_HEADERS: ${OTEL_COLLECTOR_HEADERS:-}
+  OTEL_AUTO_INSTRUMENTATION: ${OTEL_AUTO_INSTRUMENTATION:-false}
+  BIZEVENTS_ENABLED: ${BIZEVENTS_ENABLED:-true}
+  FLAG_SERVICE_URL: http://feature-flag-service:8200
+  FLAG_POLL_INTERVAL_SECONDS: ${FLAG_POLL_INTERVAL_SECONDS:-5}
+
+# Upstream Spring Boot backends (§3).
+x-java-env: &java-env
+  <<: *common-env
+  SPRING_PROFILES_ACTIVE: postgres
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_USER: ${POSTGRES_USER:-lakeside}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-lakeside}
+  CUSTOMERCORE_BASEURL: http://customer-core:8110
+  CUSTOMERCORE_APIKEY: ${CUSTOMERCORE_APIKEY:-b318ad736c6c844b}
+  SPRING_BOOT_ADMIN_CLIENT_URL: http://spring-boot-admin:9000
+  SPRING_BOOT_ADMIN_CLIENT_ENABLED: ${SPRING_BOOT_ADMIN_ENABLED:-false}
+
+x-hc-timing: &hc-timing
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 60s
+
+x-hc-timing-java: &hc-timing-java
+  interval: 15s
+  timeout: 5s
+  retries: 8
+  start_period: 240s
+
+x-res-java: &res-java
+  resources:
+    limits:
+      cpus: "1.0"
+      memory: 1024M
+    reservations:
+      memory: 512M
+
+x-res-small: &res-small
+  resources:
+    limits:
+      cpus: "0.5"
+      memory: 384M
+    reservations:
+      memory: 128M
+
+x-res-tiny: &res-tiny
+  resources:
+    limits:
+      cpus: "0.25"
+      memory: 128M
+    reservations:
+      memory: 32M
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  # ---------------------------------------------------------------- data
+  postgres:
+    <<: *defaults
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lakeside}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lakeside}
+      POSTGRES_DB: postgres
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      <<: *hc-timing
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+        reservations:
+          memory: 256M
+
+  # ---------------------------------------------------------------- upstream Java backends
+  customer-core:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/customer-core:${IMAGE_TAG:-latest}
+    build: ./services/customer-core
+    environment:
+      <<: *java-env
+      DB_NAME: customercore
+      DT_TAGS: dt-insurance-demo-service=customer-core
+      OTEL_SERVICE_NAME: customer-core
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null http://127.0.0.1:8110/actuator/health; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null http://127.0.0.1:8110/actuator/health; else bash -c '</dev/tcp/127.0.0.1/8110'; fi"]
+      <<: *hc-timing-java
+    deploy: *res-java
+
+  customer-management-backend:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/customer-management-backend:${IMAGE_TAG:-latest}
+    build: ./services/customer-management-backend
+    environment:
+      <<: *java-env
+      DB_NAME: customermanagement
+      DT_TAGS: dt-insurance-demo-service=customer-management-backend
+      OTEL_SERVICE_NAME: customer-management-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      customer-core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null http://127.0.0.1:8100/actuator/health; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null http://127.0.0.1:8100/actuator/health; else bash -c '</dev/tcp/127.0.0.1/8100'; fi"]
+      <<: *hc-timing-java
+    deploy: *res-java
+
+  policy-management-backend:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/policy-management-backend:${IMAGE_TAG:-latest}
+    build: ./services/policy-management-backend
+    environment:
+      <<: *java-env
+      DB_NAME: policymanagement
+      DT_TAGS: dt-insurance-demo-service=policy-management-backend
+      OTEL_SERVICE_NAME: policy-management-backend
+      QUOTE_SERVICE_URL: http://quote-rating-service:8210
+      BILLING_SERVICE_URL: http://billing-service:8240
+      AUTO_QUOTE_RESPONSE: ${AUTO_QUOTE_RESPONSE:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      customer-core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null http://127.0.0.1:8090/actuator/health; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null http://127.0.0.1:8090/actuator/health; else bash -c '</dev/tcp/127.0.0.1/8090'; fi"]
+      <<: *hc-timing-java
+    deploy: *res-java
+
+  customer-self-service-backend:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/customer-self-service-backend:${IMAGE_TAG:-latest}
+    build: ./services/customer-self-service-backend
+    environment:
+      <<: *java-env
+      DB_NAME: customerselfservice
+      DT_TAGS: dt-insurance-demo-service=customer-self-service-backend
+      OTEL_SERVICE_NAME: customer-self-service-backend
+      POLICYMANAGEMENT_TCPBROKERBINDADDRESS: tcp://policy-management-backend:61616
+    depends_on:
+      postgres:
+        condition: service_healthy
+      customer-core:
+        condition: service_healthy
+      policy-management-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null http://127.0.0.1:8080/actuator/health; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null http://127.0.0.1:8080/actuator/health; else bash -c '</dev/tcp/127.0.0.1/8080'; fi"]
+      <<: *hc-timing-java
+    deploy: *res-java
+
+  spring-boot-admin:
+    <<: *defaults
+    profiles: ["admin"]
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/spring-boot-admin:${IMAGE_TAG:-latest}
+    build: ./services/spring-boot-admin
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=spring-boot-admin
+      OTEL_SERVICE_NAME: spring-boot-admin
+    ports:
+      - "127.0.0.1:9000:9000"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  # ---------------------------------------------------------------- upstream Node gRPC server
+  risk-management-server:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/risk-management-server:${IMAGE_TAG:-latest}
+    build: ./services/risk-management-server
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=risk-management-server
+      OTEL_SERVICE_NAME: risk-management-server
+      ACTIVEMQ_HOST: policy-management-backend
+      ACTIVEMQ_PORT: "61613"
+    depends_on:
+      policy-management-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(50051,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      <<: *hc-timing
+    deploy: *res-small
+
+  # ---------------------------------------------------------------- new polyglot services
+  feature-flag-service:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/feature-flag-service:${IMAGE_TAG:-latest}
+    build: ./services/feature-flag-service
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=feature-flag-service
+      OTEL_SERVICE_NAME: feature-flag-service
+      PORT: "8200"
+      # Kept in the container filesystem: survives restarts, reset by `docker compose down`.
+      FLAG_STATE_FILE: ${FLAG_STATE_FILE:-/tmp/flags-state.json}
+      DT_EVENT_ENTITY_SELECTOR: ${DT_EVENT_ENTITY_SELECTOR:-}
+      CHAOS_SCHEDULE: ${CHAOS_SCHEDULE:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8200/health',r=>process.exit(r.statusCode<400?0:1)).on('error',()=>process.exit(1))"]
+      <<: *hc-timing
+    deploy: *res-small
+
+  quote-rating-service:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/quote-rating-service:${IMAGE_TAG:-latest}
+    build: ./services/quote-rating-service
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=quote-rating-service
+      OTEL_SERVICE_NAME: quote-rating-service
+      PORT: "8210"
+      CUSTOMERCORE_BASEURL: http://customer-core:8110
+      CUSTOMERCORE_APIKEY: ${CUSTOMERCORE_APIKEY:-b318ad736c6c844b}
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8210/health',r=>process.exit(r.statusCode<400?0:1)).on('error',()=>process.exit(1))"]
+      <<: *hc-timing
+    deploy: *res-small
+
+  claims-service:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/claims-service:${IMAGE_TAG:-latest}
+    build: ./services/claims-service
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=claims-service
+      OTEL_SERVICE_NAME: claims-service
+      PORT: "8220"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-lakeside}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-lakeside}
+      DB_NAME: claims
+      POLICYMANAGEMENT_BASEURL: http://policy-management-backend:8090
+      FRAUD_SERVICE_URL: http://fraud-detection-service:8230
+      BILLING_SERVICE_URL: http://billing-service:8240
+      FRAUD_APPROVAL_THRESHOLD: ${FRAUD_APPROVAL_THRESHOLD:-0.7}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8220/health', timeout=4)"]
+      <<: *hc-timing
+    deploy: *res-small
+
+  fraud-detection-service:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/fraud-detection-service:${IMAGE_TAG:-latest}
+    build: ./services/fraud-detection-service
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=fraud-detection-service
+      OTEL_SERVICE_NAME: fraud-detection-service
+      PORT: "8230"
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null http://127.0.0.1:8230/health; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null http://127.0.0.1:8230/health; else bash -c '</dev/tcp/127.0.0.1/8230'; fi"]
+      <<: *hc-timing
+    deploy: *res-small
+
+  billing-service:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/billing-service:${IMAGE_TAG:-latest}
+    build: ./services/billing-service
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=billing-service
+      OTEL_SERVICE_NAME: billing-service
+      PORT: "8240"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-lakeside}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-lakeside}
+      DB_NAME: billing
+      PAYMENT_GATEWAY_URL: http://payment-gateway-mock:8250
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null http://127.0.0.1:8240/health; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null http://127.0.0.1:8240/health; else bash -c '</dev/tcp/127.0.0.1/8240'; fi"]
+      <<: *hc-timing
+    deploy: *res-tiny
+
+  payment-gateway-mock:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/payment-gateway-mock:${IMAGE_TAG:-latest}
+    build: ./services/payment-gateway-mock
+    environment:
+      <<: *common-env
+      DT_TAGS: dt-insurance-demo-service=payment-gateway-mock
+      OTEL_SERVICE_NAME: payment-gateway-mock
+      PORT: "8250"
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null http://127.0.0.1:8250/health; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null http://127.0.0.1:8250/health; else bash -c '</dev/tcp/127.0.0.1/8250'; fi"]
+      <<: *hc-timing
+    deploy: *res-tiny
+
+  # ---------------------------------------------------------------- frontends (nginx, runtime env via react-env)
+  customer-self-service-frontend:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/customer-self-service-frontend:${IMAGE_TAG:-latest}
+    build: ./services/customer-self-service-frontend
+    environment:
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=customer-self-service-frontend
+      REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND: /api/self-service
+      REACT_APP_POLICY_MANAGEMENT_BACKEND: /api/policy
+      REACT_APP_CUSTOMER_MANAGEMENT_BACKEND: /api/customer-management
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || curl -fsS -o /dev/null http://127.0.0.1/"]
+      <<: *hc-timing
+    deploy: *res-tiny
+
+  customer-management-frontend:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/customer-management-frontend:${IMAGE_TAG:-latest}
+    build: ./services/customer-management-frontend
+    environment:
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=customer-management-frontend
+      REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND: /api/self-service
+      REACT_APP_CUSTOMER_MANAGEMENT_BACKEND: /api/customer-management
+      # ":<port>" = same host, other gateway port.
+      REACT_APP_POLICY_MANAGEMENT_FRONTEND: ":8002"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || curl -fsS -o /dev/null http://127.0.0.1/"]
+      <<: *hc-timing
+    deploy: *res-tiny
+
+  policy-management-frontend:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/policy-management-frontend:${IMAGE_TAG:-latest}
+    build: ./services/policy-management-frontend
+    environment:
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=policy-management-frontend
+      VUE_APP_POLICY_MANAGEMENT_BACKEND: /api/policy
+      VUE_APP_CUSTOMER_MANAGEMENT_FRONTEND: ":8001"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || curl -fsS -o /dev/null http://127.0.0.1/"]
+      <<: *hc-timing
+    deploy: *res-tiny
+
+  # ---------------------------------------------------------------- edge
+  web-gateway:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/web-gateway:${IMAGE_TAG:-latest}
+    build: ./services/web-gateway
+    environment:
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=web-gateway
+      DT_RUM_SNIPPET: ${DT_RUM_SNIPPET:-}
+      # Empty/auto = nameservers from /etc/resolv.conf (Docker's 127.0.0.11); lets nginx re-resolve
+      # containers that restart.
+      NGINX_RESOLVER: ${NGINX_RESOLVER:-}
+    ports:
+      - "${GATEWAY_BIND:-0.0.0.0}:8000:8000"
+      - "${GATEWAY_BIND:-0.0.0.0}:8001:8001"
+      - "${GATEWAY_BIND:-0.0.0.0}:8002:8002"
+      - "${GATEWAY_BIND:-0.0.0.0}:8003:8003"
+    depends_on:
+      customer-self-service-frontend:
+        condition: service_started
+      customer-management-frontend:
+        condition: service_started
+      policy-management-frontend:
+        condition: service_started
+      feature-flag-service:
+        condition: service_started
+      customer-self-service-backend:
+        condition: service_started
+      customer-management-backend:
+        condition: service_started
+      policy-management-backend:
+        condition: service_started
+      quote-rating-service:
+        condition: service_started
+      claims-service:
+        condition: service_started
+      billing-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8000/health || curl -fsS -o /dev/null http://127.0.0.1:8000/health"]
+      <<: *hc-timing
+    deploy: *res-tiny
+
+  # ---------------------------------------------------------------- continuous load
+  load-generator:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/load-generator:${IMAGE_TAG:-latest}
+    build: ./load-generator/locust
+    environment:
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=load-generator
+      TARGET_BASE_URL: http://web-gateway:8000
+      AGENT_CONSOLE_URL: http://web-gateway:8001
+      LOCUST_HOST: http://web-gateway:8000
+      LOAD_SHAPE: ${LOAD_SHAPE:-diurnal}
+      MIN_USERS: ${MIN_USERS:-5}
+      MAX_USERS: ${MAX_USERS:-25}
+      LOCUST_USERS: ${LOCUST_USERS:-10}
+      LOCUST_SPAWN_RATE: ${LOCUST_SPAWN_RATE:-1}
+    ports:
+      - "${LOCUST_BIND:-0.0.0.0}:8089:8089"
+    depends_on:
+      web-gateway:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          memory: 128M
+
+  browser-traffic:
+    <<: *defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/marteagaj/dt-insurance-demo}/browser-traffic:${IMAGE_TAG:-latest}
+    build: ./load-generator/browser
+    environment:
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=browser-traffic
+      TARGET_BASE_URL: http://web-gateway:8000
+      AGENT_CONSOLE_URL: http://web-gateway:8001
+      BROWSER_CONCURRENCY: ${BROWSER_CONCURRENCY:-2}
+      BROWSER_PAUSE_SECONDS: ${BROWSER_PAUSE_SECONDS:-5}
+    shm_size: "1gb"
+    depends_on:
+      web-gateway:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1536M
+        reservations:
+          memory: 512M
+
+  # ---------------------------------------------------------------- optional: Dynatrace OTel Collector
+  otel-collector:
+    <<: *defaults
+    profiles: ["otel-collector"]
+    image: ghcr.io/dynatrace/dynatrace-otel-collector/dynatrace-otel-collector:${OTEL_COLLECTOR_VERSION:-0.63.0}
+    command: ["--config", "/etc/otelcol/config.yaml"]
+    environment:
+      <<: *meta-env
+      DT_TAGS: dt-insurance-demo-service=otel-collector
+      DT_ENV_URL: ${DT_ENV_URL:-}
+      DT_API_TOKEN: ${DT_API_TOKEN:-}
+    volumes:
+      - ./deploy/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    # The image is FROM scratch (no shell), so there is no container healthcheck;
+    # health is served on :13133 inside the network.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          memory: 128M
+
+volumes:
+  pgdata:

@@ -24,6 +24,7 @@
 
 <script>
 import Menu from '@/components/Menu'
+import { policyManagementBackend } from '@/config'
 
 export default {
   name: 'App',
@@ -31,9 +32,7 @@ export default {
   data() {
     return {
       publicPath: process.env.BASE_URL,
-      policyManagementBackend:
-        window.__ENV ? window.__ENV.VUE_APP_POLICY_MANAGEMENT_BACKEND :
-        process.env.VUE_APP_POLICY_MANAGEMENT_BACKEND
+      policyManagementBackend
     }
   }
 }

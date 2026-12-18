@@ -1,19 +1,41 @@
-FROM openjdk:21-slim-buster as build
+# syntax=docker/dockerfile:1
+# Build context: services/customer-self-service-backend
+
+# ---- build stage ----
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /build
 
 COPY .mvn .mvn
-COPY mvnw .
-COPY pom.xml .
-
-RUN ./mvnw -B dependency:go-offline                          
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
 
 COPY src src
+RUN ./mvnw -B -DskipTests package \
+ && cp target/*.jar /build/app.jar
 
-RUN ./mvnw -B package                                        
+# OpenTelemetry Java agent, only used when OTEL_AUTO_INSTRUMENTATION=true (see entrypoint.sh)
+ARG OTEL_JAVAAGENT_VERSION=2.34.0
+ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_JAVAAGENT_VERSION}/opentelemetry-javaagent.jar /otel/opentelemetry-javaagent.jar
+RUN chmod 0644 /otel/opentelemetry-javaagent.jar
 
-FROM openjdk:21-slim-buster
+# ---- runtime stage ----
+FROM eclipse-temurin:21-jre
 
-COPY --from=build target/customer-self-service-backend-0.0.2-SNAPSHOT.jar .
+ENV APP_NAME=customer-self-service-backend \
+    APP_JAR=/app/app.jar
+
+RUN groupadd --gid 10001 lakeside \
+ && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /app --shell /usr/sbin/nologin lakeside \
+ && mkdir -p /app /otel \
+ && chown lakeside:lakeside /app
+
+WORKDIR /app
+COPY --from=build /otel/opentelemetry-javaagent.jar /otel/opentelemetry-javaagent.jar
+COPY --from=build /build/app.jar /app/app.jar
+COPY entrypoint.sh /app/entrypoint.sh
+
+USER 10001:10001
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "customer-self-service-backend-0.0.2-SNAPSHOT.jar"]
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

@@ -24,3 +24,39 @@ Run the command `npm start` in order to launch the Customer Self-Service fronten
 To discover the location of the backend services, two variables are used (see [.env](.env)). They can be overridden using environment variables. When running in production, the [React Env](https://github.com/andrewmclagan/react-env) be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
 
 To stop the application press `Ctrl+C` in the shell that was used to start the application and close the corresponding browser tab. Note that this only stops the Customer Self-Service frontend but not the Customer Self-Service backend or the Policy Management backend.
+
+## Dynatrace demo extensions
+
+### Configuration (relative API bases)
+
+The app runs behind the [web-gateway](../web-gateway) (port 8000) and uses relative base URLs, so one image works behind any hostname. Defaults live in [env.defaults](env.defaults), a tracked copy of `.env` (the repo's `.gitignore` excludes `.env`, so run `cp env.defaults .env` for local development); at container start [entrypoint.sh](entrypoint.sh) (run from `/docker-entrypoint.d/`) writes `__ENV.js` from those defaults overlaid with `REACT_APP_*` container variables.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND` | `/api/self-service` | Customer self-service backend |
+| `REACT_APP_POLICY_MANAGEMENT_BACKEND` | `/api/policy` | Policy management backend |
+| `REACT_APP_CUSTOMER_MANAGEMENT_BACKEND` | `/api/customer-management` | Chat (SockJS/STOMP at `<base>/ws`) and interaction log |
+| `REACT_APP_API_BASE` | empty (same origin) | Prefix for `/api/quotes`, `/api/claims`, `/api/invoices`, `/api/payments`, `/api/flags` |
+| `REACT_APP_FLAG_POLL_INTERVAL_SECONDS` | `15` | Poll interval for `frontend.jsErrors` |
+
+Hypermedia links returned by the backends (e.g. `address.change`) are rebased onto the configured base (see `src/urls.js`). For `npm start`, the CRA dev server proxies `/api` to a gateway at `http://localhost:8000` (`proxy` in `package.json`). You can also set the variables to absolute URLs such as `http://localhost:8080`.
+
+### New pages
+
+* **Get a Quote** (`/quote`, works without logging in): `GET /api/quotes/estimate`, shows the monthly and annual premium and the rating factors.
+* **Claims** (`/claims`): lists `GET /api/claims?customerId=` and files claims against one of the customer's policies with `POST /api/claims`, then shows the decision.
+* **Billing** (`/billing`): lists `GET /api/invoices?customerId=` and pays open invoices with `POST /api/payments` (`method: "card"`).
+
+Failed calls show a friendly error message.
+
+### `frontend.jsErrors` problem pattern
+
+`src/featureFlags.js` polls `GET /api/flags/frontend.jsErrors` and fails open (disabled when the flag service is unreachable). When the flag is enabled, `params.percent` % of interactions on the Quote and Claims pages throw an uncaught error asynchronously (for example `ClaimFormValidationError`, `QuoteCalculationError` or a real `TypeError`), so Dynatrace RUM records JavaScript errors while the page keeps working.
+
+### Test ids (used by `browser-traffic`)
+
+`nav-home`, `nav-policies`, `nav-quote`, `nav-claims`, `nav-billing`, `nav-profile`, `login-email`, `login-password`, `login-submit`, `quote-product` (select), `quote-age`, `quote-postal`, `quote-submit`, `quote-result`, `claim-policy` (select), `claim-type` (select), `claim-amount`, `claim-description` (textarea), `claim-submit`, `claim-result`, `billing-invoice-list`, `billing-pay-button`, `billing-result`. The `*-result` containers also show up on errors and carry `data-status="success|error"`. Extra ids: `quote-coverage`, `claim-incident-date`, `claim-list`, `billing-invoice`.
+
+### Docker image
+
+The build stage is `node:20-bookworm-slim` (react-scripts 5 uses webpack 5, so no OpenSSL workaround is needed) and the runtime is `nginx:1.27-alpine` with an SPA fallback, `/health` and port 80. The nginx master runs as root (image default, needed for port 80) and the workers run as `nginx`.

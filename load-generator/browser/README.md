@@ -1,0 +1,51 @@
+# browser-traffic (Playwright)
+
+Always-on real-browser sessions (headless Chromium) that create Dynatrace **RUM** sessions, user actions, JavaScript
+errors (with the `frontend.jsErrors` flag) and session replays against the customer portal and the call-center
+console behind the `web-gateway`.
+
+Each worker loops forever. Every session runs in a **new browser context** (a fresh RUM session) with a random desktop
+or mobile profile (viewport, user agent, locale, time zone) and runs one weighted journey with randomized think times:
+
+| Journey | Weight | Steps |
+|---|---|---|
+| `portal` | 5 | home → login as the demo user (RUM `identifyUser`) → policies → quote estimate → file a claim → billing (pay an invoice) → profile → home. Most steps are randomly skipped. |
+| `anonymous` | 3 | landing page → 1-3 instant estimates → sometimes the login page, then leaves |
+| `agent_console` | 2 | call-center console → search customers → open customer rows → back |
+
+Selectors prefer the `data-testid` attributes of the frontends (`nav-home`, `nav-policies`, `nav-quote`, `nav-claims`,
+`nav-billing`, `nav-profile`, `login-*`, `quote-*`, `claim-*`, `billing-*`, `customer-search`, `customer-row`) and fall back
+to text, role and CSS selectors, or to direct URLs (`/login`, `/policies`, `/quote`, `/claims`, `/billing`, `/profile`).
+Inputs, native `<select>` elements and Semantic-UI style dropdowns are all handled.
+
+Resilience: a failed step is logged and the journey continues. A failed journey is logged and the worker moves on.
+If Chromium crashes it is relaunched, and a watchdog restarts the browser when no session has succeeded for
+`WATCHDOG_SECONDS`. A heartbeat line with per-journey success and failure counts is logged every `HEARTBEAT_SECONDS`.
+
+## Configuration
+
+| Variable | Default | Notes |
+|---|---|---|
+| `TARGET_BASE_URL` | `http://web-gateway:8000` | Customer portal |
+| `AGENT_CONSOLE_URL` | `http://web-gateway:8001` | Call-center console |
+| `BROWSER_CONCURRENCY` | `2` | Parallel sessions (one Chromium, one context per session) |
+| `BROWSER_PAUSE_SECONDS` | `5` | Average pause between sessions per worker (randomized from 0.5x to 1.5x) |
+| `BROWSER_HEADLESS` | `true` | |
+| `BROWSER_CHANNEL` | unset | `chrome` uses a locally installed Chrome (local development) |
+| `JOURNEY_WEIGHT_PORTAL` / `_ANONYMOUS` / `_AGENT` | `5` / `3` / `2` | |
+| `THINK_MIN_SECONDS` / `THINK_MAX_SECONDS` | `1` / `5` | Think time between actions |
+| `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` | `admin@example.com` / `1password` | |
+| `HEARTBEAT_SECONDS`, `WATCHDOG_SECONDS`, `JOURNEY_TIMEOUT_SECONDS` | `60`, `600`, `240` | |
+| `NAV_TIMEOUT_MS`, `ELEMENT_TIMEOUT_MS`, `LOG_LEVEL` | `30000`, `8000`, `INFO` | |
+
+## Run
+
+```bash
+docker build -t browser-traffic . && docker run --shm-size=1g \
+  -e TARGET_BASE_URL=http://host.docker.internal:8000 -e AGENT_CONSOLE_URL=http://host.docker.internal:8001 browser-traffic
+# locally, with an installed Chrome
+pip install playwright==1.49.1 && BROWSER_CHANNEL=chrome BROWSER_HEADLESS=false python browser_traffic.py
+```
+
+Give the container about 1 GB of memory per two concurrent sessions, plus `--shm-size=1g` (Docker) or an
+`emptyDir` with `medium: Memory` mounted at `/dev/shm` (Kubernetes).

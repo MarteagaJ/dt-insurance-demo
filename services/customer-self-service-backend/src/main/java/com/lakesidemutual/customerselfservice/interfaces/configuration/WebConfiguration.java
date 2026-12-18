@@ -21,15 +21,21 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfiguration implements WebMvcConfigurer {
 
+	// Typed as HandlerInterceptor (resolved by bean name) so that tests can replace it with a no-op interceptor.
 	@Autowired
 	HandlerInterceptor rateLimitInterceptor;
 
+	@Autowired
+	MemoryLeakInterceptor memoryLeakInterceptor;
+
 	/**
 	 * This method adds a custom interceptor to the InterceptorRegistry in order to enable rate-limiting.
+	 * It also adds the interceptor of the selfservice.memoryLeak problem pattern (a no-op unless its flag is enabled).
 	 * */
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(rateLimitInterceptor);
+		registry.addInterceptor(memoryLeakInterceptor);
 	}
 
 	/**

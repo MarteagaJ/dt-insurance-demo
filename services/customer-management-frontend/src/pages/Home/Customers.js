@@ -140,7 +140,7 @@ class Customers extends React.Component<Props, State> {
                   action
                   autoFocus
                 >
-                  <input />
+                  <input data-testid="customer-search" />
                   <Button
                     type="submit"
                     loading={this.props.isRetrievingCustomers}
@@ -178,7 +178,7 @@ class Customers extends React.Component<Props, State> {
           <Table.Body>
             {this.props.customers.map(customer => {
               return (
-                <Table.Row key={customer.customerId}>
+                <Table.Row key={customer.customerId} data-testid="customer-row">
                   <Table.Cell>{this.renderCustomerName(customer)}</Table.Cell>
                   <Table.Cell>{customer.email}</Table.Cell>
                   <Table.Cell>{`${customer.streetAddress}, ${

@@ -12,15 +12,30 @@ import CompleteRegistration from "./pages/CompleteRegistration"
 import MyPolicies from "./pages/MyPolicies"
 import MyProfile from "./pages/MyProfile"
 import Contact from "./pages/Contact"
+import Quote from "./pages/Quote"
+import Claims from "./pages/Claims"
+import Billing from "./pages/Billing"
 import SiteHeader from "./components/SiteHeader"
 import MenuBar from "./components/MenuBar"
 import PrivateRoute from "./components/PrivateRoute"
+import CustomerGate from "./components/CustomerGate"
+import { startFeatureFlagPolling } from "./featureFlags"
 import Store from "./Store"
-import { customerSelfServiceBackend, policyManagementBackend, customerManagementBackend } from "./config"
+import {
+  customerSelfServiceBackend,
+  policyManagementBackend,
+  customerManagementBackend,
+  apiBase,
+} from "./config"
 
 const store = new Store()
 
 export default class App extends React.Component<{}> {
+  componentDidMount() {
+    // frontend.jsErrors problem pattern (polls the feature-flag service)
+    startFeatureFlagPolling()
+  }
+
   render() {
     return (
       <Provider inject={[store]}>
@@ -182,6 +197,44 @@ export default class App extends React.Component<{}> {
                       />
                     )}
                   />
+                  <Route
+                    path="/quote"
+                    render={() => (
+                      <Quote
+                        isAuthenticated={isAuthenticated}
+                        customer={customer}
+                      />
+                    )}
+                  />
+
+                  <PrivateRoute
+                    path="/claims"
+                    isAuthenticated={isAuthenticated}
+                    render={() => (
+                      <CustomerGate user={user} customer={customer}>
+                        {(customer) => (
+                          <Claims
+                            actions={store.getActions()}
+                            customer={customer}
+                            policies={policies}
+                            isFetchingPolicies={isFetchingPolicies}
+                            policiesFetchError={policiesFetchError}
+                          />
+                        )}
+                      </CustomerGate>
+                    )}
+                  />
+
+                  <PrivateRoute
+                    path="/billing"
+                    isAuthenticated={isAuthenticated}
+                    render={() => (
+                      <CustomerGate user={user} customer={customer}>
+                        {(customer) => <Billing customer={customer} />}
+                      </CustomerGate>
+                    )}
+                  />
+
                   <Message style={{ color: "#BBB" }} size="mini">
                     <Message.Header>
                       Environment Variable Debug Information
@@ -195,6 +248,8 @@ export default class App extends React.Component<{}> {
                       <br />
                       REACT_APP_CUSTOMER_MANAGEMENT_BACKEND:{" "}
                       {customerManagementBackend}
+                      <br />
+                      REACT_APP_API_BASE: {apiBase || "(same origin)"}
                     </p>
                   </Message>
                 </Container>

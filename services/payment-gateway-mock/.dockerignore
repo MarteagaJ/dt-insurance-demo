@@ -1,0 +1,14 @@
+# Build context hygiene for payment-gateway-mock
+.git
+.gitignore
+.dockerignore
+Dockerfile
+*.md
+*.test
+*.out
+bin/
+dist/
+vendor/
+.idea/
+.vscode/
+.DS_Store

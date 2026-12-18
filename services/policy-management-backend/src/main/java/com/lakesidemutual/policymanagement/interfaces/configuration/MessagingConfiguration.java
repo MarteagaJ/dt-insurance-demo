@@ -28,7 +28,9 @@ public class MessagingConfiguration {
     @Value("${policymanagement.stompBrokerBindAddress}")
     private String stompBrokerBindAddress;
 
-    @Value("${policymanagement.tcpBrokerBindAddress}")
+    // Listen address of the embedded broker. Deliberately not "policymanagement.tcpBrokerBindAddress": the env var
+    // POLICYMANAGEMENT_TCPBROKERBINDADDRESS (broker URL for clients such as the self-service backend) must not change it.
+    @Value("${policymanagement.tcpBrokerListenAddress:tcp://0.0.0.0:61616}")
     private String tcpBrokerBindAddress;
 
     @Value("${spring.activemq.user}")

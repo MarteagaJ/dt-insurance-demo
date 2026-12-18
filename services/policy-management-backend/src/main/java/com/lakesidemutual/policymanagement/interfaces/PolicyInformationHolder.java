@@ -18,6 +18,8 @@ import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -39,9 +41,11 @@ import com.lakesidemutual.policymanagement.domain.policy.PolicyId;
 import com.lakesidemutual.policymanagement.domain.policy.PolicyPeriod;
 import com.lakesidemutual.policymanagement.domain.policy.PolicyType;
 import com.lakesidemutual.policymanagement.domain.policy.UpdatePolicyEvent;
+import com.lakesidemutual.policymanagement.infrastructure.BillingClient;
 import com.lakesidemutual.policymanagement.infrastructure.CustomerCoreRemoteProxy;
 import com.lakesidemutual.policymanagement.infrastructure.PolicyRepository;
 import com.lakesidemutual.policymanagement.infrastructure.RiskManagementMessageProducer;
+import com.lakesidemutual.policymanagement.infrastructure.SlowPolicyQueryProblemPattern;
 import com.lakesidemutual.policymanagement.interfaces.dtos.UnknownCustomerException;
 import com.lakesidemutual.policymanagement.interfaces.dtos.customer.CustomerDto;
 import com.lakesidemutual.policymanagement.interfaces.dtos.policy.CreatePolicyRequestDto;
@@ -70,6 +74,12 @@ public class PolicyInformationHolder {
 	@Autowired
 	private CustomerCoreRemoteProxy customerCoreRemoteProxy;
 
+	@Autowired
+	private BillingClient billingClient;
+
+	@Autowired
+	private SlowPolicyQueryProblemPattern slowPolicyQueryProblemPattern;
+
 	@Operation(summary = "Create a new policy.")
 	@PostMapping
 	public ResponseEntity<PolicyDto> createPolicy(
@@ -97,6 +107,7 @@ public class PolicyInformationHolder {
 		InsuringAgreementEntity insuringAgreement = createPolicyDto.getInsuringAgreement().toDomainObject();
 		PolicyAggregateRoot policy = new PolicyAggregateRoot(id, customerId, new Date(), policyPeriod, policyType, deductible, policyLimit, insurancePremium, insuringAgreement);
 		policyRepository.save(policy);
+		billingClient.openFirstInvoiceAsync(customerId.getId(), id.getId(), insurancePremium.getAmount(), insurancePremium.getCurrency().getCurrencyCode());
 
 		CustomerDto customer = customers.get(0);
 		PolicyDto policyDto = createPolicyDtos(Arrays.asList(policy), "").get(0);
@@ -216,10 +227,25 @@ public class PolicyInformationHolder {
 			@Parameter(description = "the offset of the page's first policy", required = false) @RequestParam(value = "offset", required = false, defaultValue = "0") Integer offset,
 			@Parameter(description = "a comma-separated list of the fields that should be expanded in the response", required = false) @RequestParam(value = "expand", required = false, defaultValue = "") String expand) {
 		logger.debug("Fetching a page of policies (offset={},limit={},fields='{}')", offset, limit, expand);
-		List<PolicyAggregateRoot> allPolicies = policyRepository.findAll(Sort.by(Sort.Direction.DESC, PolicyAggregateRoot.FIELD_CREATION_DATE));
-		List<PolicyAggregateRoot> policies = allPolicies.stream().skip(offset).limit(limit).collect(Collectors.toList());
+		slowPolicyQueryProblemPattern.apply();
+		// Paginate in the database rather than loading every policy: the always-on load generator keeps creating
+		// policies, so an in-memory page would get slower every day the demo runs.
+		final int safeLimit = Math.max(1, limit);
+		final int safeOffset = Math.max(0, offset);
+		final Sort newestFirst = Sort.by(Sort.Direction.DESC, PolicyAggregateRoot.FIELD_CREATION_DATE);
+		final List<PolicyAggregateRoot> policies;
+		final long totalPolicies;
+		if (safeOffset % safeLimit == 0) {
+			Page<PolicyAggregateRoot> page = policyRepository.findAll(PageRequest.of(safeOffset / safeLimit, safeLimit, newestFirst));
+			policies = page.getContent();
+			totalPolicies = page.getTotalElements();
+		} else {
+			Page<PolicyAggregateRoot> page = policyRepository.findAll(PageRequest.of(0, safeOffset + safeLimit, newestFirst));
+			policies = page.getContent().stream().skip(safeOffset).limit(safeLimit).collect(Collectors.toList());
+			totalPolicies = page.getTotalElements();
+		}
 		List<PolicyDto> policyDtos = createPolicyDtos(policies, expand);
-		PaginatedPolicyResponseDto paginatedPolicyResponse = createPaginatedPolicyResponseDto(limit, offset, expand, allPolicies.size(), policyDtos);
+		PaginatedPolicyResponseDto paginatedPolicyResponse = createPaginatedPolicyResponseDto(limit, offset, expand, (int) Math.min(Integer.MAX_VALUE, totalPolicies), policyDtos);
 		return ResponseEntity.ok(paginatedPolicyResponse);
 	}
 
@@ -275,6 +301,7 @@ public class PolicyInformationHolder {
 			@Parameter(description = "the policy's unique id", required = true) @PathVariable PolicyId policyId,
 			@Parameter(description = "a comma-separated list of the fields that should be expanded in the response", required = false) @RequestParam(value = "expand", required = false, defaultValue = "") String expand) {
 		logger.debug("Fetching policy with id '{}'", policyId.getId());
+		slowPolicyQueryProblemPattern.apply();
 		Optional<PolicyAggregateRoot> optPolicy = policyRepository.findById(policyId);
 		if(!optPolicy.isPresent()) {
 			final String errorMessage = "Failed to find a policy with id '{}'";

@@ -1,0 +1,10 @@
+{{- /* fraud-detection-service: .NET 8 / ASP.NET Core minimal API, port 8230. */}}
+{{- $svc := .Values.fraudDetectionService }}
+{{- if $svc.enabled }}
+{{- $env := include "lakeside.env.backend" (dict "root" . "name" "fraud-detection-service") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict "PORT" "8230") }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "fraud-detection-service" "svc" $svc "env" $env "component" "backend"
+      "probeType" "http" "healthPath" "/health" "dtSecret" true
+      "ports" (list (dict "name" "http" "port" 8230))) }}
+{{- end }}

@@ -1,19 +1,29 @@
 {
   "name": "risk-management",
   "version": "1.0.0",
-  "description": "",
+  "description": "Lakeside Mutual risk management server (consumes policy events, serves risk reports over gRPC)",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
+    "start": "node --require ./otel.js index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "engines": {
+    "node": ">=22.15"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@grpc/grpc-js": "^1.5.5",
-    "@grpc/proto-loader": "^0.6.9",
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.85.0",
+    "@opentelemetry/exporter-metrics-otlp-grpc": "^0.303.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "^0.303.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.303.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "^0.303.0",
+    "@opentelemetry/sdk-metrics": "^3.2.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
     "json2csv": "^5.0.6",
-    "log-timestamp": "^0.3.0",
     "nconf": "^0.11.3",
     "stompit": "^1.0.0"
   },

@@ -1,0 +1,33 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+aws_region    = "us-east-1"
+name          = "lakeside-mutual-demo"
+instance_type = "m6i.xlarge"
+
+# Your public IP (curl -s https://checkip.amazonaws.com) as /32, or your office range.
+allowed_cidr = "203.0.113.10/32"
+
+# Optional: existing key pair for SSH; otherwise use SSM Session Manager.
+# key_name = "my-keypair"
+
+# create_vpc = true      # if the account has no default VPC
+
+repo_branch = "main"
+image_tag   = "latest"
+
+# cloudnative | appmonitoring | none (OTel-only)
+dynakube_mode = "cloudnative"
+
+dt_env_url = "https://abc12345.live.dynatrace.com"
+
+# Prefer environment variables so tokens never land in a file:
+#   export TF_VAR_dt_operator_token=dt0c01....
+#   export TF_VAR_dt_ingest_token=dt0c01....
+#   export TF_VAR_dt_api_token=dt0c01....
+# dt_operator_token = ""
+# dt_ingest_token   = ""
+# dt_api_token      = ""
+
+tags = {
+  owner = "your.name"
+}

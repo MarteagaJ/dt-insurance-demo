@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lakeside Mutual · Problem Control Center</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.svg" alt="" class="brand-logo" width="40" height="40">
+      <div>
+        <div class="brand-name">Lakeside Mutual</div>
+        <div class="brand-sub">Problem Control Center</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="active-summary" id="activeSummary" aria-live="polite">No problems active</span>
+      <button type="button" class="btn btn-danger" id="resetAll">Reset all</button>
+    </div>
+  </header>
+
+  <section class="statusbar" aria-label="Status">
+    <div class="status-item" id="dtStatus">
+      <span class="dot dot-unknown"></span>
+      <span>Checking Dynatrace event integration…</span>
+    </div>
+    <div class="status-item" id="chaosStatus" hidden></div>
+    <div class="status-item status-right">
+      <span class="dot dot-live" id="liveDot"></span>
+      <span id="refreshStatus">Connecting…</span>
+    </div>
+  </section>
+
+  <main class="layout">
+    <section class="flags" aria-label="Feature flags by service">
+      <div class="section-head">
+        <div>
+          <h1>Problem patterns</h1>
+          <p class="lead">Switch on a pattern to inject a realistic production problem into one service. Dynatrace receives a
+            configuration event for every change, so Davis can link the resulting problem to its root cause.</p>
+        </div>
+        <label class="filter">
+          <input type="checkbox" id="activeOnly">
+          <span>Show active only</span>
+        </label>
+      </div>
+      <div id="services" class="services">
+        <div class="empty">Loading flags…</div>
+      </div>
+    </section>
+
+    <aside class="events" aria-label="Recent Dynatrace events">
+      <div class="events-head">
+        <h2>Dynatrace events</h2>
+        <span class="muted" id="eventsCount"></span>
+      </div>
+      <p class="muted small" id="eventsHint">Every flag change is sent to Dynatrace as a <code>CUSTOM_CONFIGURATION</code> event on the affected service.</p>
+      <ol id="events" class="event-list"></ol>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span id="footerInfo">feature-flag-service</span>
+    <span>Auto-refresh every 5 s</span>
+  </footer>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="confirmReset" class="dialog">
+    <form method="dialog">
+      <h3>Reset all problem patterns?</h3>
+      <p>Every flag is switched off and each service returns to normal behaviour within a few seconds.</p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn btn-ghost">Cancel</button>
+        <button value="confirm" class="btn btn-danger">Reset all</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

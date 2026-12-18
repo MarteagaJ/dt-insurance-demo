@@ -1,0 +1,15 @@
+{{- /* billing-service: Go / net/http, port 8240. */}}
+{{- $svc := .Values.billingService }}
+{{- if $svc.enabled }}
+{{- $ctx := dict "root" . "name" "billing-service" "dbName" "billing" }}
+{{- $env := include "lakeside.env.backend" $ctx | fromYaml }}
+{{- $env = mergeOverwrite $env (include "lakeside.env.db" $ctx | fromYaml) }}
+{{- $env = mergeOverwrite $env (dict
+      "PORT" "8240"
+      "PAYMENT_GATEWAY_URL" "http://payment-gateway-mock:8250"
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "billing-service" "svc" $svc "env" $env "component" "backend"
+      "probeType" "http" "healthPath" "/health" "dtSecret" true "db" true
+      "ports" (list (dict "name" "http" "port" 8240))) }}
+{{- end }}

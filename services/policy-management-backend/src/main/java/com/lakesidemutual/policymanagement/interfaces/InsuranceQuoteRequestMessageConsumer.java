@@ -16,6 +16,7 @@ import com.lakesidemutual.policymanagement.domain.insurancequoterequest.Insuranc
 import com.lakesidemutual.policymanagement.domain.insurancequoterequest.InsuranceQuoteRequestAggregateRoot;
 import com.lakesidemutual.policymanagement.domain.insurancequoterequest.InsuranceQuoteRequestEvent;
 import com.lakesidemutual.policymanagement.domain.insurancequoterequest.RequestStatus;
+import com.lakesidemutual.policymanagement.infrastructure.FeatureFlagClient;
 import com.lakesidemutual.policymanagement.infrastructure.InsuranceQuoteRequestRepository;
 import com.lakesidemutual.policymanagement.interfaces.dtos.insurancequoterequest.InsuranceQuoteRequestDto;
 import com.lakesidemutual.policymanagement.interfaces.dtos.insurancequoterequest.RequestStatusChangeDto;
@@ -27,14 +28,33 @@ import com.lakesidemutual.policymanagement.interfaces.dtos.insurancequoterequest
  * */
 @Component
 public class InsuranceQuoteRequestMessageConsumer {
+	/** Problem pattern: the consumer sleeps per message, so that the quote request queue backs up. */
+	private static final String MESSAGING_BACKLOG_FLAG = "policy.messagingBacklog";
+
 	private final Logger logger = LoggerFactory.getLogger(this.getClass());
 
 	@Autowired
 	private InsuranceQuoteRequestRepository insuranceQuoteRequestRepository;
 
+	@Autowired
+	private FeatureFlagClient featureFlagClient;
+
+	@Autowired
+	private AutoQuoteResponder autoQuoteResponder;
+
 	@JmsListener(destination = "${insuranceQuoteRequestEvent.queueName}")
 	public void receiveInsuranceQuoteRequest(final Message<InsuranceQuoteRequestEvent> message) {
 		logger.info("A new InsuranceQuoteRequestEvent has been received.");
+
+		if (featureFlagClient.isEnabled(MESSAGING_BACKLOG_FLAG)) {
+			int delayMs = Math.max(0, featureFlagClient.intParam(MESSAGING_BACKLOG_FLAG, "delayMs", 5000));
+			featureFlagClient.recordPatternActive(MESSAGING_BACKLOG_FLAG, "delaying quote request processing by " + delayMs + " ms");
+			try {
+				Thread.sleep(delayMs);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
 
 		InsuranceQuoteRequestEvent insuranceQuoteRequestEvent = message.getPayload();
 		InsuranceQuoteRequestDto insuranceQuoteRequestDto = insuranceQuoteRequestEvent.getInsuranceQuoteRequestDto();
@@ -48,5 +68,7 @@ public class InsuranceQuoteRequestMessageConsumer {
 
 		InsuranceQuoteRequestAggregateRoot insuranceQuoteAggregateRoot = new InsuranceQuoteRequestAggregateRoot(id, date, status, customerInfo, insuranceOptions, null, null);
 		insuranceQuoteRequestRepository.save(insuranceQuoteAggregateRoot);
+
+		autoQuoteResponder.onInsuranceQuoteRequestReceived(id);
 	}
 }

@@ -23,6 +23,7 @@ import com.lakesidemutual.policymanagement.domain.customer.CustomerId;
 import com.lakesidemutual.policymanagement.domain.policy.PolicyAggregateRoot;
 import com.lakesidemutual.policymanagement.infrastructure.CustomerCoreRemoteProxy;
 import com.lakesidemutual.policymanagement.infrastructure.PolicyRepository;
+import com.lakesidemutual.policymanagement.infrastructure.SlowPolicyQueryProblemPattern;
 import com.lakesidemutual.policymanagement.interfaces.dtos.customer.CustomerDto;
 import com.lakesidemutual.policymanagement.interfaces.dtos.customer.CustomerIdDto;
 import com.lakesidemutual.policymanagement.interfaces.dtos.customer.CustomerNotFoundException;
@@ -46,6 +47,9 @@ public class CustomerInformationHolder {
 
 	@Autowired
 	private CustomerCoreRemoteProxy customerCoreRemoteProxy;
+
+	@Autowired
+	private SlowPolicyQueryProblemPattern slowPolicyQueryProblemPattern;
 
 	@Operation(summary = "Get all customers.")
 	@GetMapping
@@ -163,6 +167,7 @@ public class CustomerInformationHolder {
 			@Parameter(description = "a comma-separated list of the fields that should be expanded in the response", required = false) @RequestParam(value = "expand", required = false, defaultValue = "") String expand) {
 		CustomerId customerId = new CustomerId(customerIdDto.getId());
 		logger.debug("Fetching policies for customer with id '{}' (fields='{}')", customerId.getId(), expand);
+		slowPolicyQueryProblemPattern.apply();
 		List<PolicyAggregateRoot> policies = policyRepository.findAllByCustomerIdOrderByCreationDateDesc(customerId);
 		List<PolicyDto> policyDtos = policies.stream().map(p -> createPolicyDto(p, expand)).collect(Collectors.toList());
 		return ResponseEntity.ok(policyDtos);

@@ -6,6 +6,7 @@ import com.lakesidemutual.customercore.domain.customer.Address;
 import com.lakesidemutual.customercore.domain.customer.CustomerAggregateRoot;
 import com.lakesidemutual.customercore.domain.customer.CustomerId;
 import com.lakesidemutual.customercore.domain.customer.CustomerProfileEntity;
+import com.lakesidemutual.customercore.infrastructure.ConnectionPoolExhaustionProblemPattern;
 import com.lakesidemutual.customercore.interfaces.dtos.customer.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -48,6 +49,9 @@ public class CustomerInformationHolder {
 	 */
 	@Autowired
 	private CustomerService customerService;
+
+	@Autowired
+	private ConnectionPoolExhaustionProblemPattern connectionPoolExhaustionProblemPattern;
 	
 	private Set<String> getIncludedFields(String fields) {
 		if (fields.trim().isEmpty()) {
@@ -154,6 +158,7 @@ public class CustomerInformationHolder {
 			@Parameter(description = "the offset of the page's first customer", required = false) @RequestParam(value = "offset", required = false, defaultValue = "0") Integer offset,
 			@Parameter(description = "a comma-separated list of the fields that should be included in the response", required = false) @RequestParam(value = "fields", required = false, defaultValue = "") String fields) {
 
+		connectionPoolExhaustionProblemPattern.apply();
 		final String decodedFilter = UriUtils.decode(filter, "UTF-8");
 		final Page<CustomerAggregateRoot> customerPage = customerService.getCustomers(decodedFilter, limit, offset);
 		List<CustomerResponseDto> customerDtos = customerPage.getElements().stream().map(c -> createCustomerResponseDto(c, fields)).collect(Collectors.toList());
@@ -251,6 +256,7 @@ public class CustomerInformationHolder {
 			@Parameter(description = "a comma-separated list of customer ids", required = true) @PathVariable String ids,
 			@Parameter(description = "a comma-separated list of the fields that should be included in the response", required = false) @RequestParam(value = "fields", required = false, defaultValue = "") String fields) {
 
+		connectionPoolExhaustionProblemPattern.apply();
 		List<CustomerAggregateRoot> customers = customerService.getCustomers(ids);
 		List<CustomerResponseDto> customerResponseDtos = customers.stream()
 				.map(customer -> createCustomerResponseDto(customer, fields)).collect(Collectors.toList());

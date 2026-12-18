@@ -28,6 +28,16 @@ const Home = ({ isAuthenticated }: Props) =>
           />
           <p>If you do not already have an account, sign up here:</p>
           <Button fluid as={Link} to={"/signup"} content="Sign up" />
+          <p style={{ marginTop: "1em" }}>Just looking around?</p>
+          <Button
+            fluid
+            basic
+            color="blue"
+            icon="calculator"
+            as={Link}
+            to={"/quote"}
+            content="Get an instant quote"
+          />
         </Segment>
       </Grid.Column>
     </Grid>

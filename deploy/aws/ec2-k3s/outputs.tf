@@ -1,0 +1,49 @@
+output "instance_id" {
+  description = "EC2 instance ID."
+  value       = aws_instance.this.id
+}
+
+output "public_ip" {
+  description = "Public IP of the demo host."
+  value       = local.public_ip
+}
+
+output "portal_url" {
+  description = "Customer portal (gateway 8000)."
+  value       = "http://${local.public_ip}/"
+}
+
+output "agents_url" {
+  description = "Call-center console (gateway 8001)."
+  value       = "http://${local.public_ip}:8081/"
+}
+
+output "underwriters_url" {
+  description = "Underwriter console (gateway 8002)."
+  value       = "http://${local.public_ip}:8082/"
+}
+
+output "control_panel_url" {
+  description = "Feature flags / problem control panel (gateway 8003)."
+  value       = "http://${local.public_ip}:8083/"
+}
+
+output "locust_url" {
+  description = "Locust UI."
+  value       = "http://${local.public_ip}:8089/"
+}
+
+output "ssm_session_command" {
+  description = "Shell on the instance without SSH."
+  value       = "aws ssm start-session --region ${var.aws_region} --target ${aws_instance.this.id}"
+}
+
+output "ssh_command" {
+  description = "SSH command (only if key_name is set)."
+  value       = var.key_name == null ? "n/a (no key pair; use ssm_session_command)" : "ssh ubuntu@${local.public_ip}"
+}
+
+output "bootstrap_log" {
+  description = "Follow the installation (5-15 minutes after apply)."
+  value       = "sudo tail -f /var/log/lakeside-bootstrap.log"
+}

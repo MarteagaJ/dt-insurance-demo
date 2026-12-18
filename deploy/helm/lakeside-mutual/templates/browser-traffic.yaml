@@ -1,0 +1,16 @@
+{{- /* browser-traffic: Playwright real-browser sessions through the gateway (RUM). No Service. */}}
+{{- $bt := .Values.browserTraffic }}
+{{- if $bt.enabled }}
+{{- $env := include "lakeside.env.meta" (dict "root" . "name" "browser-traffic") | fromYaml }}
+{{- $env = mergeOverwrite $env (dict
+      "TARGET_BASE_URL" ($bt.targetBaseUrl | default "http://web-gateway:8000")
+      "AGENT_CONSOLE_URL" ($bt.agentConsoleUrl | default "http://web-gateway:8001")
+      "BROWSER_CONCURRENCY" (toString $bt.concurrency)
+      "BROWSER_PAUSE_SECONDS" (toString $bt.pauseSeconds)
+    ) }}
+{{ include "lakeside.workload" (dict
+      "root" . "name" "browser-traffic" "svc" $bt "env" $env "component" "load"
+      "probeType" "none"
+      "volumes" (list (dict "name" "dshm" "emptyDir" (dict "medium" "Memory" "sizeLimit" ($bt.shmSize | default "1Gi"))))
+      "volumeMounts" (list (dict "name" "dshm" "mountPath" "/dev/shm"))) }}
+{{- end }}

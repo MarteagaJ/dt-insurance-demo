@@ -1,0 +1,15 @@
+apiVersion: v2
+name: lakeside-mutual
+description: >-
+  Lakeside Mutual insurance demo for Dynatrace: upstream Spring Boot / React / Vue services plus
+  polyglot claims, fraud, billing, rating and feature-flag services, an nginx gateway and
+  always-on API and browser load.
+type: application
+version: 0.1.0
+# Default APP_VERSION / DT_RELEASE_VERSION when global.image.tag is "latest".
+appVersion: "1.0.0"
+kubeVersion: ">=1.25.0-0"
+keywords: [dynatrace, demo, insurance, opentelemetry, lakeside-mutual]
+home: https://github.com/MarteagaJ/dt-insurance-demo
+sources:
+  - https://github.com/MarteagaJ/dt-insurance-demo

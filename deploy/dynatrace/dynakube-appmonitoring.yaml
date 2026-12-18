@@ -1,0 +1,60 @@
+# DynaKube: applicationMonitoring only (no OneAgent DaemonSet, no host agents).
+# Use it where privileged host agents are not allowed (Fargate-style nodes, locked-down clusters,
+# shared clusters). Code modules are injected into the app namespace's pods; you lose host/process-level
+# infrastructure monitoring and the OneAgent log collection.
+#
+#  * Traces: Java, Node.js, .NET, Go and nginx via injected code modules (plus OTel SDK spans).
+#  * ActiveGate: Kubernetes API monitoring, routing, Dynatrace API, metrics ingest, debugging.
+#  * Logs: enable the standalone log module below (needs an image tag) or rely on OTel logs from the
+#    Python/Go services.
+#
+# Placeholders are replaced by install-operator.sh (DYNAKUBE_MODE=appmonitoring).
+apiVersion: dynatrace.com/v1beta6
+kind: DynaKube
+metadata:
+  name: dynakube
+  namespace: dynatrace
+  annotations:
+    feature.dynatrace.com/automatic-kubernetes-api-monitoring: "true"
+    feature.dynatrace.com/automatic-kubernetes-api-monitoring-cluster-name: "lakeside-mutual-demo"
+spec:
+  apiUrl: https://ENVIRONMENTID.live.dynatrace.com/api
+  tokens: dynakube
+
+  metadataEnrichment:
+    enabled: true
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: lakeside-mutual
+
+  oneAgent:
+    hostGroup: lakeside-mutual-demo
+    applicationMonitoring:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: lakeside-mutual
+
+  activeGate:
+    capabilities:
+      - routing
+      - kubernetes-monitoring
+      - dynatrace-api
+      - metrics-ingest
+      - debugging
+    replicas: 1
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+  # Optional standalone log module (DaemonSet, not privileged like OneAgent). Pick a current tag from
+  # https://gallery.ecr.aws/dynatrace/dynatrace-logmodule and uncomment both blocks.
+  # logMonitoring: {}
+  # templates:
+  #   logMonitoring:
+  #     imageRef:
+  #       repository: public.ecr.aws/dynatrace/dynatrace-logmodule
+  #       tag: <tag>

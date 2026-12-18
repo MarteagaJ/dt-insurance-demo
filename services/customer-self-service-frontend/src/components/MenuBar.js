@@ -20,45 +20,123 @@ export type Props = {
   user: ?User,
 }
 
+// Menu.Item passes unknown props (like data-testid) through to the rendered
+// <a> element, so the browser load generator can click the entries.
 const MenuBar = (props: Props) => {
+  const path = props.location.pathname
+  const hasCustomer =
+    props.user != null &&
+    props.user.customerId != null &&
+    props.customer != null
+
   if (!props.isAuthenticated) {
-    return null
+    return (
+      <Segment.Group style={{ marginTop: "1em" }}>
+        <Segment>
+          <Menu pointing secondary stackable color="blue" size="small" className="lm-nav">
+            <Menu.Item
+              name="Home"
+              icon="home"
+              data-testid="nav-home"
+              active={path === "/"}
+              as={Link}
+              to="/"
+            />
+            <Menu.Item
+              name="quote"
+              content="Get a Quote"
+              icon="calculator"
+              data-testid="nav-quote"
+              active={path.startsWith("/quote")}
+              as={Link}
+              to="/quote"
+            />
+            <Menu.Menu position="right">
+              <Menu.Item
+                name="Log in"
+                icon="sign in"
+                active={path.startsWith("/login")}
+                as={Link}
+                to="/login"
+              />
+            </Menu.Menu>
+          </Menu>
+        </Segment>
+      </Segment.Group>
+    )
   }
+
   return (
     <Segment.Group style={{ marginTop: "1em" }}>
       <Segment>
-        <Menu pointing secondary color="blue">
-          {props.user != null &&
-            props.user.customerId != null &&
-            props.customer != null && (
-              <Fragment>
-                <Menu.Item
-                  name="My Policies"
-                  icon="dashboard"
-                  active={props.location.pathname === "/policies"}
-                  as={Link}
-                  to="/policies"
-                />
-                <Menu.Item
-                  name="My Profile"
-                  icon="setting"
-                  active={props.location.pathname.startsWith("/profile")}
-                  as={Link}
-                  to="/profile"
-                />
-                <Menu.Item
-                  name="Contact us"
-                  icon="help circle"
-                  active={props.location.pathname.startsWith("/contact")}
-                  as={Link}
-                  to="/contact"
-                />
-              </Fragment>
-            )}
+        <Menu pointing secondary stackable color="blue" size="small" className="lm-nav">
+          <Menu.Item
+            name="Home"
+            icon="home"
+            data-testid="nav-home"
+            active={path === "/"}
+            as={Link}
+            to="/"
+          />
+          {hasCustomer && (
+            <Menu.Item
+              name="Policies"
+              icon="dashboard"
+              data-testid="nav-policies"
+              active={path.startsWith("/policies")}
+              as={Link}
+              to="/policies"
+            />
+          )}
+          <Menu.Item
+            name="quote"
+              content="Get a Quote"
+            icon="calculator"
+            data-testid="nav-quote"
+            active={path.startsWith("/quote")}
+            as={Link}
+            to="/quote"
+          />
+          {hasCustomer && (
+            <Fragment>
+              <Menu.Item
+                name="Claims"
+                icon="first aid"
+                data-testid="nav-claims"
+                active={path.startsWith("/claims")}
+                as={Link}
+                to="/claims"
+              />
+              <Menu.Item
+                name="Billing"
+                icon="credit card"
+                data-testid="nav-billing"
+                active={path.startsWith("/billing")}
+                as={Link}
+                to="/billing"
+              />
+              <Menu.Item
+                name="Profile"
+                icon="setting"
+                data-testid="nav-profile"
+                active={path.startsWith("/profile")}
+                as={Link}
+                to="/profile"
+              />
+              <Menu.Item
+                name="Contact"
+                icon="help circle"
+                active={path.startsWith("/contact")}
+                as={Link}
+                to="/contact"
+              />
+            </Fragment>
+          )}
           <Menu.Menu position="right">
             <Menu.Item
-              name="Logout"
               icon="sign out"
+              title="Logout"
+              aria-label="Logout"
               onClick={async () => {
                 await props.actions.logout()
                 props.history.push("/")

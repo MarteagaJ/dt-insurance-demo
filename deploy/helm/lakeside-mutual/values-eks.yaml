@@ -1,0 +1,51 @@
+# Amazon EKS overlay (deploy/aws/eks/). Use with:
+#   helm upgrade --install lakeside deploy/helm/lakeside-mutual -n lakeside-mutual --create-namespace \
+#     -f deploy/helm/lakeside-mutual/values-eks.yaml --set dynatrace.envUrl=... --set dynatrace.apiToken=...
+#
+# OneAgent: cloudNativeFullStack DynaKube (deploy/dynatrace/dynakube-cloudnative.yaml).
+
+global:
+  deploymentEnv: demo-eks
+
+postgres:
+  persistence:
+    # StorageClass created by deploy/aws/eks/deploy.sh (EBS CSI driver, gp3).
+    storageClass: gp3
+    size: 20Gi
+
+gateway:
+  service:
+    type: LoadBalancer
+    annotations:
+      # Internet-facing Network Load Balancer via the built-in AWS cloud provider
+      # (no AWS Load Balancer Controller needed). With the controller installed, use
+      # aws-load-balancer-type: external + aws-load-balancer-nlb-target-type: ip instead.
+      service.beta.kubernetes.io/aws-load-balancer-type: nlb
+      service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+    # Restrict access to your network, e.g. ["203.0.113.0/24"]. Empty = open to the internet.
+    loadBalancerSourceRanges: []
+
+# Spread the Java backends a little across the 3 nodes.
+customerCore:
+  affinity: &spread
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 50
+          podAffinityTerm:
+            topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: backend
+customerSelfServiceBackend:
+  affinity: *spread
+policyManagementBackend:
+  affinity: *spread
+customerManagementBackend:
+  affinity: *spread
+
+loadGenerator:
+  service:
+    type: ClusterIP    # kubectl port-forward svc/load-generator 8089
+
+browserTraffic:
+  concurrency: 3

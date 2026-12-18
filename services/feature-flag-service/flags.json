@@ -1,0 +1,106 @@
+[
+  {
+    "key": "quote.cpuSpike",
+    "enabled": false,
+    "service": "quote-rating-service",
+    "problemType": "CPU saturation",
+    "description": "A synchronous actuarial loop runs inside every quote request and blocks the Node.js event loop, so CPU saturates and response times climb.",
+    "params": { "iterations": 50000000 }
+  },
+  {
+    "key": "policy.slowQuery",
+    "enabled": false,
+    "service": "policy-management-backend",
+    "problemType": "Response time degradation",
+    "description": "Policy reads run a slow database query (pg_sleep on Postgres, Thread.sleep on H2), creating a database statement hotspot.",
+    "params": { "delayMs": 1500 }
+  },
+  {
+    "key": "policy.messagingBacklog",
+    "enabled": false,
+    "service": "policy-management-backend",
+    "problemType": "Queue backlog",
+    "description": "The insurance-quote-request consumer sleeps on every message, so the ActiveMQ queue backs up and the asynchronous quote flow slows down.",
+    "params": { "delayMs": 5000 }
+  },
+  {
+    "key": "customercore.connectionPoolExhaustion",
+    "enabled": false,
+    "service": "customer-core",
+    "problemType": "Connection pool exhaustion",
+    "description": "Customer lookups hold database connections far too long, exhausting the connection pool and causing timeouts and failures.",
+    "params": { "holdMs": 10000 }
+  },
+  {
+    "key": "selfservice.memoryLeak",
+    "enabled": false,
+    "service": "customer-self-service-backend",
+    "problemType": "Memory leak",
+    "description": "Each request retains memory in a static list, so the heap grows, garbage-collection suspension rises and the JVM eventually restarts out of memory.",
+    "params": { "mbPerRequest": 1 }
+  },
+  {
+    "key": "claims.errorRate",
+    "enabled": false,
+    "service": "claims-service",
+    "problemType": "Failure rate increase",
+    "description": "Claim submissions fail with HTTP 500 at the configured percentage.",
+    "params": { "percent": 30 }
+  },
+  {
+    "key": "claims.slowDocumentProcessing",
+    "enabled": false,
+    "service": "claims-service",
+    "problemType": "Response time degradation",
+    "description": "A slow simulated document and OCR step runs inside its own child span on every claim submission.",
+    "params": { "delayMs": 3000 }
+  },
+  {
+    "key": "fraud.slowScoring",
+    "enabled": false,
+    "service": "fraud-detection-service",
+    "problemType": "Response time degradation",
+    "description": "The fraud-scoring model burns CPU and adds latency, slowing every claim that waits for a fraud decision.",
+    "params": { "delayMs": 2000 }
+  },
+  {
+    "key": "fraud.exceptionStorm",
+    "enabled": false,
+    "service": "fraud-detection-service",
+    "problemType": "Exception storm",
+    "description": "Fraud scoring throws and catches exceptions on every call, and the configured percentage surface as HTTP 500 errors.",
+    "params": { "percent": 25 }
+  },
+  {
+    "key": "billing.gatewayLatency",
+    "enabled": false,
+    "service": "payment-gateway-mock",
+    "problemType": "Slow third-party dependency",
+    "description": "The third-party payment gateway responds slowly, delaying premium payments and claim payouts in billing-service.",
+    "params": { "delayMs": 4000 }
+  },
+  {
+    "key": "billing.gatewayFailures",
+    "enabled": false,
+    "service": "payment-gateway-mock",
+    "problemType": "Failure rate increase",
+    "description": "The third-party payment gateway returns HTTP 503 for the configured percentage of charges and payouts.",
+    "params": { "percent": 40 }
+  },
+  {
+    "key": "risk.processCrash",
+    "enabled": false,
+    "service": "risk-management-server",
+    "problemType": "Process crash",
+    "description": "The risk-management process exits at the configured interval, so the container keeps restarting.",
+    "params": { "intervalSeconds": 60 }
+  },
+  {
+    "key": "frontend.jsErrors",
+    "enabled": false,
+    "service": "customer-self-service-frontend",
+    "problemType": "JavaScript errors",
+    "description": "The customer portal throws uncaught JavaScript errors on the Claims and Quote pages for the configured percentage of page views.",
+    "params": { "percent": 50 }
+  }
+]

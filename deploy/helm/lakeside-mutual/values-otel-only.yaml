@@ -1,0 +1,40 @@
+# OTel-only overlay: for clusters WITHOUT the Dynatrace Operator / OneAgent.
+# Java (OTel Java agent at /otel/opentelemetry-javaagent.jar), Node and .NET services load OTel
+# auto-instrumentation; Python and Go always use their OTel SDKs. Combine with another overlay:
+#
+#   helm upgrade --install lakeside deploy/helm/lakeside-mutual -n lakeside-mutual --create-namespace \
+#     -f deploy/helm/lakeside-mutual/values-k3s.yaml -f deploy/helm/lakeside-mutual/values-otel-only.yaml \
+#     --set dynatrace.envUrl=https://<env-id>.live.dynatrace.com --set dynatrace.apiToken=dt0c01....
+#
+# Direct export needs dynatrace.envUrl + dynatrace.apiToken (openTelemetryTrace.ingest, metrics.ingest,
+# logs.ingest, events.ingest, bizevents.ingest). To go through a collector or BindPlane instead, also set
+# otel.collectorEndpoint (exportTarget auto then picks `collector`).
+
+otel:
+  autoInstrumentation: true
+  exportTarget: auto
+  k8sResourceAttributes: true
+
+bizevents:
+  enabled: true
+
+global:
+  # Nothing in the cluster reads these without the Operator, but the collector's k8sattributes does.
+  dynatraceMetadataAnnotations: true
+
+# Without OneAgent nothing injects RUM: paste the RUM snippet (Web application > Setup > Manual insertion)
+# so the gateway adds it to every page.
+gateway:
+  rumSnippet: ""
+
+# The OTel Java agent adds startup time and memory.
+customerCore:
+  resources: &javaOtel
+    requests: {cpu: 150m, memory: 640Mi}
+    limits: {cpu: "1", memory: 1280Mi}
+customerManagementBackend:
+  resources: *javaOtel
+customerSelfServiceBackend:
+  resources: *javaOtel
+policyManagementBackend:
+  resources: *javaOtel

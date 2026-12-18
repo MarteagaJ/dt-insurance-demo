@@ -1,0 +1,44 @@
+# Single-node k3s overlay (deploy/aws/ec2-k3s/, or any VM via bootstrap.sh).
+# k3s ServiceLB (klipper-lb) binds LoadBalancer ports directly on the node IP, so the gateway is
+# reachable at http://<node-ip>/ (portal), :8081, :8082, :8083 and Locust at :8089.
+# Traefik is disabled by the install so port 80 is free.
+
+global:
+  deploymentEnv: demo-k3s
+  # Images are pulled once and cached on the node.
+  image:
+    pullPolicy: IfNotPresent
+
+postgres:
+  persistence:
+    storageClass: local-path   # k3s built-in provisioner
+    size: 10Gi
+
+gateway:
+  service:
+    type: LoadBalancer
+    # ServiceLB does not honour loadBalancerSourceRanges; restrict access with the
+    # AWS security group / host firewall instead (allowed_cidr in Terraform).
+
+loadGenerator:
+  service:
+    type: LoadBalancer
+    port: 8089
+
+# One node: trim requests so everything fits on 16 GB next to OneAgent and ActiveGate.
+customerCore:
+  resources: &javaSmall
+    requests: {cpu: 100m, memory: 448Mi}
+    limits: {cpu: "1", memory: 1Gi}
+customerManagementBackend:
+  resources: *javaSmall
+customerSelfServiceBackend:
+  resources: *javaSmall
+policyManagementBackend:
+  resources: *javaSmall
+
+browserTraffic:
+  concurrency: 2
+  resources:
+    requests: {cpu: 300m, memory: 768Mi}
+    limits: {cpu: "1500m", memory: 1536Mi}

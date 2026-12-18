@@ -1,0 +1,130 @@
+variable "aws_region" {
+  description = "AWS region."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "name" {
+  description = "Name prefix for every resource (also the Dynatrace cluster name / host group)."
+  type        = string
+  default     = "lakeside-mutual-demo"
+}
+
+variable "instance_type" {
+  description = "EC2 instance type. m6i.xlarge = 4 vCPU / 16 GiB. The images are linux/amd64 by default, so stay on x86 unless you build arm64 images."
+  type        = string
+  default     = "m6i.xlarge"
+}
+
+variable "root_volume_size" {
+  description = "Root volume size in GB (gp3)."
+  type        = number
+  default     = 60
+}
+
+variable "allowed_cidr" {
+  description = "CIDR allowed to reach SSH (22), the gateway (80, 8081-8083) and Locust (8089), e.g. \"203.0.113.10/32\"."
+  type        = string
+
+  validation {
+    condition     = can(cidrhost(var.allowed_cidr, 0))
+    error_message = "allowed_cidr must be a valid IPv4 CIDR such as 203.0.113.10/32."
+  }
+}
+
+variable "key_name" {
+  description = "Existing EC2 key pair name for SSH. Leave null to use SSM Session Manager only."
+  type        = string
+  default     = null
+}
+
+variable "create_vpc" {
+  description = "false = use the default VPC; true = create a minimal VPC with one public subnet."
+  type        = bool
+  default     = false
+}
+
+variable "vpc_cidr" {
+  description = "CIDR of the VPC when create_vpc = true."
+  type        = string
+  default     = "10.42.0.0/16"
+}
+
+variable "create_eip" {
+  description = "Attach an Elastic IP so the URLs survive instance stop/start."
+  type        = bool
+  default     = true
+}
+
+variable "repo_url" {
+  description = "Git repository that holds the Helm chart and bootstrap script."
+  type        = string
+  default     = "https://github.com/MarteagaJ/dt-insurance-demo"
+}
+
+variable "repo_branch" {
+  description = "Branch (or tag) to check out."
+  type        = string
+  default     = "main"
+}
+
+variable "image_tag" {
+  description = "Image tag for every service (latest tracks main)."
+  type        = string
+  default     = "latest"
+}
+
+variable "k3s_version" {
+  description = "k3s version, e.g. v1.34.3+k3s1. Empty = current stable channel."
+  type        = string
+  default     = ""
+}
+
+variable "dynakube_mode" {
+  description = "cloudnative | appmonitoring | none (none = OTel-only, no Dynatrace Operator)."
+  type        = string
+  default     = "cloudnative"
+
+  validation {
+    condition     = contains(["cloudnative", "appmonitoring", "none"], var.dynakube_mode)
+    error_message = "dynakube_mode must be cloudnative, appmonitoring or none."
+  }
+}
+
+variable "dt_env_url" {
+  description = "Dynatrace environment URL, e.g. https://abc12345.live.dynatrace.com (no trailing slash)."
+  type        = string
+}
+
+variable "dt_operator_token" {
+  description = "Dynatrace Operator token (see deploy/dynatrace/README.md). Required unless dynakube_mode = none."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "dt_ingest_token" {
+  description = "Dynatrace data ingest token (metrics.ingest, logs.ingest, openTelemetryTrace.ingest)."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "dt_api_token" {
+  description = "App token: openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest, bizevents.ingest."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "helm_extra_args" {
+  description = "Extra arguments for helm upgrade --install, e.g. \"--set browserTraffic.concurrency=1\"."
+  type        = string
+  default     = ""
+}
+
+variable "tags" {
+  description = "Extra tags for every resource."
+  type        = map(string)
+  default     = {}
+}

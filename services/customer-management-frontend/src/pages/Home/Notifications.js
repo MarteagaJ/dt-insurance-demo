@@ -9,6 +9,7 @@ import { Redirect } from "react-router-dom"
 import errorMessages from "../../errorMessages"
 import SockJsClient from "react-stomp"
 import { customerManagementBackend } from "../../config"
+import { absoluteUrl } from "../../urls"
 import {
   getAllNotifications,
   retrieveNotifications,
@@ -116,7 +117,7 @@ class Notifications extends React.Component<Props, State> {
             />
           )}
         <SockJsClient
-          url={`${customerManagementBackend}/ws`}
+          url={absoluteUrl(customerManagementBackend, "/ws")}
           topics={["/topic/notifications"]}
           onMessage={message => {
             this.setState({ notifications: message })

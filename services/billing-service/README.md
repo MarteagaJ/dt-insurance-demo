@@ -1,0 +1,102 @@
+# billing-service
+
+Go 1.23 (`net/http`) service for Lakeside Mutual premium invoices, premium payments and claim payouts.
+Payments and payouts are sent to the simulated third-party gateway
+[`payment-gateway-mock`](../payment-gateway-mock). Port **8240**.
+See [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) for the full service contract.
+
+## API
+
+| Method | Path | Body / query | Result |
+|---|---|---|---|
+| `POST` | `/api/invoices` | `{customerId, policyId, amount, currency}` (`currency` defaults to `CHF`) | `201` invoice `{id, customerId, policyId, amount, currency, status: open, createdAt}` |
+| `GET` | `/api/invoices?customerId=` | optional `customerId` | `200` list of invoices, newest first (at most 200) |
+| `POST` | `/api/payments` | `{invoiceId?, customerId, amount, method: card\|ach}` | `201` payment `{id, invoiceId, customerId, amount, currency, method, status: succeeded, gatewayTransactionId, createdAt}`; marks the invoice `paid` |
+| `POST` | `/api/payouts` | `{claimId, customerId, amount}` | `201` payout `{id, claimId, customerId, amount, currency, status: succeeded, gatewayTransactionId, createdAt}` |
+| `GET` | `/health` | | `200 {"status":"ok"}` |
+
+Payment rules:
+
+* With `invoiceId`, the invoice must exist (`404`) and be open (`409` when already paid). `amount` and `customerId` default to the invoice's values.
+* `method` defaults to `card`. Other values return `400`.
+* Payments call `POST {PAYMENT_GATEWAY_URL}/v1/charges`, payouts call `POST {PAYMENT_GATEWAY_URL}/v1/payouts`, through an `otelhttp`
+  client with a 10 s timeout. A transport error, a timeout, a non-2xx answer or `status: failed` returns **`502`**
+  `{error, detail, paymentId|payoutId, status: failed}`; the failed attempt is still stored.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `8240` | Listen port |
+| `PAYMENT_GATEWAY_URL` | `http://payment-gateway-mock:8250` | Gateway base URL |
+| `DB_HOST` | unset | When set, use Postgres; otherwise in-memory storage |
+| `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | `5432` / `lakeside` / `lakeside` / `billing` | Postgres connection |
+| `DB_SSLMODE` | `disable` | Postgres `sslmode` |
+| `FLAG_SERVICE_URL` / `FLAG_POLL_INTERVAL_SECONDS` | `http://feature-flag-service:8200` / `5` | Feature-flag client |
+| `APP_VERSION` / `DEPLOYMENT_ENV` | `dev` / `demo` | `service.version` / `deployment.environment` |
+| `LOG_FORMAT` | `json` | `json` or `text` |
+| `DT_ENV_URL`, `DT_API_TOKEN`, `OTEL_*`, `BIZEVENTS_ENABLED` | | See [Observability](#observability) |
+
+With Postgres the service waits up to two minutes for the database, creates the `billing` database if it is missing,
+and creates the `invoices`, `payments` and `payouts` tables (`CREATE TABLE IF NOT EXISTS`).
+
+## Feature flags
+
+The client polls `GET {FLAG_SERVICE_URL}/api/flags` in the background and fails open (every flag off when the flag service
+is unreachable). Each state change is logged as `feature flag <key> changed: enabled=<bool> params=<json>`.
+
+| Flag | Who enacts it | What billing-service does |
+|---|---|---|
+| `billing.gatewayLatency` | payment-gateway-mock (adds `delayMs`) | Adds `feature_flag.key` to the payment or payout span and logs at WARN |
+| `billing.gatewayFailures` | payment-gateway-mock (`503` for `percent`% of calls) | Same, so Davis can relate the `502`s to the flag change |
+
+When both flags are on, `feature_flag.key` holds `billing.gatewayFailures` and `feature_flag.keys` lists both.
+
+## Observability
+
+Code lives in `internal/telemetry` (duplicated in payment-gateway-mock, so each service is its own module and build context).
+
+* **Export target** (ARCHITECTURE.md §6.2): `OTEL_EXPORTER_OTLP_ENDPOINT` set → standard OTel variables untouched
+  (protocol from `OTEL_EXPORTER_OTLP_PROTOCOL`, temporality from `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`).
+  Otherwise `OTEL_EXPORT_TARGET` = `auto` (default) | `dynatrace` | `collector` | `none`:
+  * `dynatrace`: `{DT_ENV_URL}/api/v2/otlp/v1/{traces,metrics,logs}`, `http/protobuf`, `Authorization: Api-Token …`, delta temporality.
+  * `collector`: `OTEL_COLLECTOR_ENDPOINT` with `OTEL_COLLECTOR_PROTOCOL` (`http/protobuf` or `grpc`), `OTEL_COLLECTOR_HEADERS`,
+    delta temporality unless `OTEL_COLLECTOR_METRICS_TEMPORALITY=cumulative`.
+  * `none`: no exporters (no-op providers). Logs still go to stdout.
+  * The resolved target and endpoint are logged once at startup. The token is never logged.
+* **Resource**: `service.name=billing-service`, `service.version`, `service.namespace=lakeside-mutual`, `deployment.environment`,
+  plus `OTEL_RESOURCE_ATTRIBUTES` and the Dynatrace enrichment files in `/var/lib/dynatrace/enrichment/` when present.
+* **Traces**: `otelhttp.NewHandler` on the server (span names such as `POST /api/payments`, `/health` filtered out) and an
+  `otelhttp` transport on the gateway client, so the trace continues into payment-gateway-mock (W3C trace context).
+* **Metrics**:
+
+  | Metric | Type | Attributes |
+  |---|---|---|
+  | `billing.payments` | counter | `method` (`card`, `ach`, `payout`), `status` (`succeeded`, `failed`) |
+  | `billing.payment.amount` | histogram | `method`, `currency` (successful payments and payouts) |
+  | `billing.gateway.duration` | histogram, ms | `gateway.operation` (`charge`, `payout`), `outcome` (`success`, `failure`, `error`), `http.response.status_code` |
+
+  `otelhttp` also records the standard HTTP server and client metrics.
+* **Logs**: `log/slog` JSON on stdout with `trace_id` and `span_id`, plus the OTel log bridge (`otelslog`) when the target is not `none`.
+* **Business events** (§6.5): `com.lakesidemutual.payment.completed` and `com.lakesidemutual.payout.completed` are posted as a
+  CloudEvents batch to `{DT_ENV_URL}/api/v2/bizevents/ingest` when `BIZEVENTS_ENABLED=true` and DT credentials are set.
+  Sending is asynchronous; failures are logged and never affect the request.
+
+### OneAgent and OpenTelemetry
+
+OneAgent can auto-instrument this binary, because it is built with `CGO_ENABLED=1` (dynamically linked) and is not stripped.
+This service, however, ships OpenTelemetry instrumentation as its primary signal source. To avoid duplicate traces when
+OneAgent is injected, either set `OTEL_EXPORT_TARGET=none` (OneAgent provides the traces, slog still writes JSON to stdout)
+or keep OTel and disable OneAgent's Go instrumentation for this process group.
+
+Database calls are not traced by OTel (no pgx instrumentation, to keep dependencies minimal).
+
+## Build and run
+
+```bash
+docker build -t billing-service .
+docker run --rm -p 8240:8240 -e PAYMENT_GATEWAY_URL=http://host.docker.internal:8250 billing-service
+curl -s localhost:8240/api/invoices -d '{"customerId":"rgpp0wkpec","policyId":"fvo5pkqerr","amount":129.5,"currency":"CHF"}'
+```
+
+`go.sum` is not committed: the Dockerfile runs `go mod tidy` before `go build`. Locally, run `go mod tidy` once before `go run .`.
