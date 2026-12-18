@@ -55,6 +55,9 @@ public class CustomerCoreRemoteProxy implements InfrastructureService {
 	}
 
 	public List<CustomerDto> getCustomersById(CustomerId... customerIds) {
+		if (customerIds == null || customerIds.length == 0) {
+			return new java.util.ArrayList<>(); // GET /customers/ with no ids is a 404 on customer-core
+		}
 		try {
 			List<String> customerIdStrings = Arrays.asList(customerIds).stream().map(id -> id.getId()).collect(Collectors.toList());
 			String ids = String.join(",", customerIdStrings);

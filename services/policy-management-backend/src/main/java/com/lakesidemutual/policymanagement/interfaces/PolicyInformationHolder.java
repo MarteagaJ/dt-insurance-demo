@@ -6,7 +6,9 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -179,19 +181,26 @@ public class PolicyInformationHolder {
 	}
 
 	private List<PolicyDto> createPolicyDtos(List<PolicyAggregateRoot> policies, String expand) {
-		List<CustomerDto> customers = null;
-		if(expand.equals("customer")) {
-			List<CustomerId> customerIds = policies.stream().map(p -> p.getCustomerId()).collect(Collectors.toList());
-			customers = customerCoreRemoteProxy.getCustomersById(customerIds.toArray(new CustomerId[customerIds.size()]));
+		// Look customers up once per distinct id and match them by id: an empty page must not call customer-core
+		// (GET /customers/ with no ids is a 404), and customer-core returns one entry per distinct customer, so
+		// matching by list index broke as soon as one customer held several policies.
+		Map<String, CustomerDto> customersById = null;
+		if(expand.equals("customer") && !policies.isEmpty()) {
+			CustomerId[] customerIds = policies.stream().map(p -> p.getCustomerId())
+					.filter(id -> id != null).distinct().toArray(CustomerId[]::new);
+			customersById = new HashMap<>();
+			if(customerIds.length > 0) {
+				for(CustomerDto customer : customerCoreRemoteProxy.getCustomersById(customerIds)) {
+					customersById.put(customer.getCustomerId(), customer);
+				}
+			}
 		}
 
 		List<PolicyDto> policyDtos = new ArrayList<>();
-		for(int i = 0; i < policies.size(); i++) {
-			PolicyAggregateRoot policy = policies.get(i);
+		for(PolicyAggregateRoot policy : policies) {
 			PolicyDto policyDto = PolicyDto.fromDomainObject(policy);
-			if(customers != null) {
-				CustomerDto customer = customers.get(i);
-				policyDto.setCustomer(customer);
+			if(customersById != null && policy.getCustomerId() != null) {
+				policyDto.setCustomer(customersById.get(policy.getCustomerId().getId()));
 			}
 			policyDtos.add(policyDto);
 		}

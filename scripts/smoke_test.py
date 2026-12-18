@@ -113,16 +113,29 @@ def main() -> int:
     s, b = req("GET", GATEWAY + "/api/quotes/estimate?product=auto&age=35&postalCode=8640&coverage=50000")
     check("estimate returns a premium", s == 200 and isinstance(b, dict) and float(b.get("monthlyPremium", 0)) > 0, (s, b))
 
-    print("== Customer login (customer-self-service-backend)")
+    print("== Customer sign-up and login (customer-self-service-backend)")
+    # The smoke test uses its own new customer so the load generator (which shares the demo user)
+    # cannot race it for invoices, quotes or policies.
     s, b = req("POST", GATEWAY + "/api/self-service/auth", {"email": "admin@example.com", "password": "1password"})
+    check("demo user login", s == 200 and isinstance(b, dict) and bool(b.get("token")), (s, b))
+    email, password = "smoke.%d@example.com" % int(time.time() * 1000), "Smoke-test-1"
+    s, b = req("POST", GATEWAY + "/api/self-service/auth/signup", {"email": email, "password": password})
+    if not check("sign up", s == 200, (s, b)):
+        return 1
+    s, b = req("POST", GATEWAY + "/api/self-service/auth", {"email": email, "password": password})
     token = b.get("token") if isinstance(b, dict) else None
     if not check("login", s == 200 and bool(token), (s, b)):
         return 1
     auth = {"X-Auth-Token": token}
-    s, b = req("GET", GATEWAY + "/api/self-service/user", headers=auth)
+    s, b = req("POST", GATEWAY + "/api/self-service/customers", {
+        "firstname": "Sam", "lastname": "Smoketest", "birthday": "1988-04-12",
+        "streetAddress": "Oberseestrasse 10", "postalCode": "8640", "city": "Rapperswil",
+        "phoneNumber": "055 222 4111"}, headers=auth)
     customer_id = b.get("customerId") if isinstance(b, dict) else None
-    if not check("current user has a customer", s == 200 and bool(customer_id), (s, b)):
+    if not check("customer registration (via customer-core)", s == 200 and bool(customer_id), (s, b)):
         return 1
+    s, b = req("GET", GATEWAY + "/api/self-service/user", headers=auth)
+    check("current user linked to the new customer", s == 200 and isinstance(b, dict) and b.get("customerId") == customer_id, (s, b))
     s, cust = req("GET", GATEWAY + "/api/self-service/customers/%s" % customer_id, headers=auth)
     check("customer profile (via customer-core)", s == 200 and isinstance(cust, dict), (s, cust))
     cust = cust if isinstance(cust, dict) else {}
@@ -188,8 +201,10 @@ def main() -> int:
     print("== Agent and underwriter APIs")
     s, b = req("GET", GATEWAY + "/api/customer-management/customers?limit=5")
     check("customer-management lists customers", s == 200, (s, b))
-    s, b = req("GET", GATEWAY + "/api/policy/policies?limit=5&offset=0")
-    check("policy-management lists policies (DB pagination)", s == 200, (s, b))
+    s, b = req("GET", GATEWAY + "/api/policy/policies?limit=5&offset=0&expand=customer")
+    check("policy-management lists policies with customers (DB pagination)", s == 200, (s, b))
+    s, b = req("GET", GATEWAY + "/api/policy/policies?limit=10&offset=100000&expand=customer")
+    check("policy-management handles an empty page", s == 200, (s, b))
 
     print("== Feature flags")
     s, b = req("GET", FLAGS_URL + "/api/flags")
