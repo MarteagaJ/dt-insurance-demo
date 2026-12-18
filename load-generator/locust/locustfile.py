@@ -565,3 +565,31 @@ def _on_init(environment, **_kwargs) -> None:
         "%d" % LOCUST_USERS if LOAD_SHAPE == "constant" else "%d-%d (peak %02.0f:00 UTC)" % (
             MIN_USERS, MAX_USERS, DIURNAL_PEAK_HOUR_UTC),
     )
+
+
+READY_TIMEOUT_SECONDS = int(_env("READY_TIMEOUT_SECONDS", "600"))
+
+
+@events.test_start.add_listener
+def _wait_for_app(environment, **_kwargs) -> None:
+    """Hold the first users back until the app can actually serve a login.
+
+    The Java backends report healthy before their demo users are seeded, so traffic that starts with the
+    containers would otherwise record a burst of failed logins (noise in Dynatrace) on every fresh deploy.
+    """
+    if isinstance(environment.runner, WorkerRunner):
+        return
+    import requests  # bundled with locust
+
+    deadline = time.time() + READY_TIMEOUT_SECONDS
+    while time.time() < deadline:
+        try:
+            r = requests.post(TARGET_BASE_URL + SS + "/auth", timeout=5,
+                              json={"email": DEMO_USER_EMAIL, "password": DEMO_USER_PASSWORD})
+            if r.status_code == 200 and r.json().get("token"):
+                log.info("application ready (demo login works); starting load")
+                return
+        except Exception:  # noqa: BLE001 - not up yet
+            pass
+        gevent.sleep(5)
+    log.warning("application not ready after %ss; starting load anyway", READY_TIMEOUT_SECONDS)

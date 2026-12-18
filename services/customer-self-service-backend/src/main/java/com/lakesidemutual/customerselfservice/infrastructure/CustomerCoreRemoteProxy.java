@@ -54,8 +54,10 @@ public class CustomerCoreRemoteProxy implements InfrastructureService, CustomerC
         }
     }
 
-    public CustomerDto getDummyCustomer(CustomerId customerId) {
-        logger.warn("Circuit Breaker active, failed to connect to Customer Core!");
+    // resilience4j requires the fallback to take the original arguments plus the Throwable. Upstream omitted it,
+    // which made resilience4j log a WARN with a stack trace on every call and never actually use this fallback.
+    public CustomerDto getDummyCustomer(CustomerId customerId, Throwable cause) {
+        logger.warn("Circuit Breaker active, failed to connect to Customer Core: {}", cause.toString());
 
         // TODO return dummy/default customer (from local DB)?
         fallBackMethodExecutionsCounter++;
