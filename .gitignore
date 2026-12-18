@@ -1,0 +1,56 @@
+# Secrets / local config
+.env
+*.env.local
+deploy/**/secrets*.yaml
+!deploy/**/secrets.example.yaml
+.claude/settings.local.json
+.claude/worktrees/
+.claude/scratch/
+terraform.tfstate*
+.terraform/
+*.tfvars
+!*.tfvars.example
+# Build output
+target/
+node_modules/
+dist/
+build/
+bin/
+obj/
+__pycache__/
+*.pyc
+.venv/
+*.mv.db
+*.trace.db
+.DS_Store
+.idea/
+*.iml
+
+# Agent skills (local tooling only, never committed)
+.claude/
+.agents/
+agents/
+skills/
+**/skills/
+skills-lock.json
+
+# Secrets and credentials
+secrets/
+**/secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+kubeconfig*
+*.kubeconfig
+.kube/
+.aws/
+credentials
+*.credentials.json
+dynakube-secret*.yaml
+.env.*
+!.env.example
