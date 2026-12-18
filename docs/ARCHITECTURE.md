@@ -66,7 +66,7 @@ so they work behind any hostname without rebuilding.
 | Variable | Default (compose/k8s) | Used by |
 |---|---|---|
 | `CUSTOMERCORE_BASEURL` | `http://customer-core:8110` | Java backends, quote-rating |
-| `CUSTOMERCORE_APIKEY` | `b318ad736c6c844b` (upstream demo key) | callers of customer-core |
+| `CUSTOMERCORE_APIKEY` | `b318ad736c6c844b` (upstream demo key) | callers of customer-core (sent as `Authorization: Bearer <key>`) |
 | `POLICYMANAGEMENT_BASEURL` | `http://policy-management-backend:8090` | claims-service |
 | `POLICYMANAGEMENT_TCPBROKERBINDADDRESS` | `tcp://policy-management-backend:61616` | self-service backend |
 | `ACTIVEMQ_HOST` / `ACTIVEMQ_PORT` | `policy-management-backend` / `61613` | risk-management-server |
@@ -83,6 +83,7 @@ so they work behind any hostname without rebuilding.
 | `APP_VERSION` | image tag, e.g. `1.0.0` | all (reported as `service.version` / `DT_RELEASE_VERSION`) |
 | `DEPLOYMENT_ENV` | `demo` | all (reported as `deployment.environment`) |
 | `LOG_FORMAT` | `json` | all new services (`text` for local dev) |
+| `RATE_LIMIT_PER_MINUTE` | `100000` | customer-self-service-backend (upstream allowed 60/min per IP, which throttles everything behind the gateway) |
 
 Every service exposes a health endpoint: Spring services use `/actuator/health`, new services use `GET /health` (returns 200 `{"status":"ok"}`).
 
@@ -102,7 +103,7 @@ Every service exposes a health endpoint: Spring services use `/actuator/health`,
 
 | Service | Endpoints |
 |---|---|
-| quote-rating-service | `GET /api/quotes/estimate?product&age&postalCode&coverage`, `POST /api/quotes/rate` `{customerId?, product, insuranceType?, coverageAmount, deductible, age?, postalCode?}` → `{quoteId, product, monthlyPremium, annualPremium, currency, riskScore, factors[]}`, `GET /health` |
+| quote-rating-service | `GET /api/quotes/estimate?product&age&postalCode&coverage`, `POST /api/quotes/rate` `{customerId?, product (auto|home|life|health), insuranceType?, coverageAmount, deductible, age?, postalCode?}` → `{quoteId, product, monthlyPremium, annualPremium, currency, riskScore, factors[]}`, `GET /health` |
 | claims-service | `POST /api/claims` `{customerId, policyId, claimType: auto|home|life|health, amount, description, incidentDate}`, `GET /api/claims/{id}`, `GET /api/claims?customerId=`, `GET /health` |
 | fraud-detection-service | `POST /api/fraud/score` `{claimId, customerId, policyId, claimType, amount, description}` → `{claimId, score (0-1), decision: approve|review|reject, reasons[]}`, `GET /health` |
 | billing-service | `POST /api/invoices` `{customerId, policyId, amount, currency}`, `GET /api/invoices?customerId=`, `POST /api/payments` `{invoiceId?, customerId, amount, method: card|ach}`, `POST /api/payouts` `{claimId, customerId, amount}`, `GET /health` |

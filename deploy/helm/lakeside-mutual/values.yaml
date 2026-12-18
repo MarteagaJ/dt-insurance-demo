@@ -309,6 +309,10 @@ gateway:
 loadGenerator:
   enabled: true
   replicas: 1
+  # Traffic sources are not part of the app: keep OneAgent out of them.
+  podAnnotations:
+    dynatrace.com/inject: "false"
+    oneagent.dynatrace.com/inject: "false"
   targetBaseUrl: http://web-gateway:8000     # TARGET_BASE_URL (in-cluster, gateway port 8000)
   agentConsoleUrl: http://web-gateway:8001   # AGENT_CONSOLE_URL
   loadShape: diurnal         # LOAD_SHAPE: diurnal (24h sine MIN..MAX users) | constant
@@ -330,6 +334,10 @@ loadGenerator:
 browserTraffic:
   enabled: true
   replicas: 1
+  # Traffic sources are not part of the app: keep OneAgent out of them.
+  podAnnotations:
+    dynatrace.com/inject: "false"
+    oneagent.dynatrace.com/inject: "false"
   targetBaseUrl: http://web-gateway:8000
   agentConsoleUrl: http://web-gateway:8001
   concurrency: 2             # BROWSER_CONCURRENCY
