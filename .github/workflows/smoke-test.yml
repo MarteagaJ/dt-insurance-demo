@@ -1,0 +1,64 @@
+name: Smoke test (full stack)
+
+# Runs the whole application with Docker Compose on the images that build-images just
+# pushed, then drives the main business flows end to end (scripts/smoke_test.py).
+on:
+  workflow_run:
+    workflows: [build-images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag to test
+        default: latest
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Start the stack
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          cp .env.example .env
+          if [ -n "$HEAD_SHA" ]; then TAG="${HEAD_SHA:0:7}"; else TAG="${INPUT_TAG:-latest}"; fi
+          echo "IMAGE_TAG=$TAG" >> .env
+          # Constant, modest load so the failure-ratio check is stable on a 4-vCPU runner
+          { echo "LOAD_SHAPE=constant"; echo "LOCUST_USERS=8"; echo "BROWSER_CONCURRENCY=1"; } >> .env
+          docker compose pull --quiet
+          docker compose up -d --no-build
+
+      - name: Run smoke test
+        run: python3 scripts/smoke_test.py
+
+      - name: Diagnostics
+        if: always()
+        run: |
+          docker compose ps -a
+          for s in $(docker compose config --services); do
+            echo "::group::logs $s"; docker compose logs --no-color --tail 150 "$s" || true; echo "::endgroup::"
+          done
+          docker stats --no-stream || true
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
