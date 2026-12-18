@@ -85,6 +85,14 @@ docker compose up -d        # pulls images from GHCR; add --build to build local
 
 Stop it with `docker compose down` (add `-v` to wipe the databases).
 
+Check that everything works end to end (login, quote → policy → invoice, claim → fraud → payout, payment, flags, load):
+
+```bash
+python3 scripts/smoke_test.py      # against any deployment: GATEWAY=http://<host> FLAGS_URL=... LOCUST_URL=... python3 scripts/smoke_test.py
+```
+
+CI runs the same smoke test on a full Docker Compose stack after every image build (`.github/workflows/smoke-test.yml`).
+
 ## Deployment options
 
 All options run the same images, configured through the same environment variables. Full details are in [deploy/README.md](deploy/README.md).
