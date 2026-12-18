@@ -1,0 +1,130 @@
+# Builds every image of the demo (docs/ARCHITECTURE.md §1 and §7) and pushes it to
+# ghcr.io/<owner>/<repo>/<name> (lower-cased):
+#   push to main  -> :latest and :<short-sha>
+#   tag v1.2.3    -> :1.2.3, :1.2 and :<short-sha>
+#   pull request  -> build only (no push)
+#   manual run    -> optional arm64, optional push
+# GHCR packages start private: make each one public once (Package settings > Change visibility) so
+# clusters can pull without credentials, or use imagePullSecrets (deploy/README.md).
+name: build-images
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Target platforms
+        type: choice
+        options:
+          - linux/amd64
+          - linux/amd64,linux/arm64
+        default: linux/amd64
+      push:
+        description: Push the images to GHCR
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PLATFORMS: ${{ inputs.platforms || 'linux/amd64' }}
+  PUSH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Upstream Java / Spring Boot
+          - { name: customer-core,                  context: services/customer-core }
+          - { name: customer-management-backend,    context: services/customer-management-backend }
+          - { name: customer-self-service-backend,  context: services/customer-self-service-backend }
+          - { name: policy-management-backend,      context: services/policy-management-backend }
+          - { name: spring-boot-admin,              context: services/spring-boot-admin }
+          # Upstream Node.js
+          - { name: risk-management-server,         context: services/risk-management-server }
+          # Frontends (nginx)
+          - { name: customer-self-service-frontend, context: services/customer-self-service-frontend }
+          - { name: customer-management-frontend,   context: services/customer-management-frontend }
+          - { name: policy-management-frontend,     context: services/policy-management-frontend }
+          # New polyglot services
+          - { name: feature-flag-service,           context: services/feature-flag-service }
+          - { name: quote-rating-service,           context: services/quote-rating-service }
+          - { name: claims-service,                 context: services/claims-service }
+          - { name: fraud-detection-service,        context: services/fraud-detection-service }
+          - { name: billing-service,                context: services/billing-service }
+          - { name: payment-gateway-mock,           context: services/payment-gateway-mock }
+          - { name: web-gateway,                    context: services/web-gateway }
+          # Load generation
+          - { name: load-generator,                 context: load-generator/locust }
+          - { name: browser-traffic,                context: load-generator/browser }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Image name and version
+        id: vars
+        shell: bash
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up QEMU (multi-arch)
+        if: contains(env.PLATFORMS, 'arm64')
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.vars.outputs.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short,prefix=
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=ref,event=pr
+          labels: |
+            org.opencontainers.image.title=${{ matrix.name }}
+            org.opencontainers.image.vendor=dt-insurance-demo
+
+      - name: Build${{ env.PUSH == 'true' && ' and push' || '' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.vars.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

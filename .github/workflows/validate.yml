@@ -1,0 +1,68 @@
+name: Validate deployment assets
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: Lint and render every values file
+        working-directory: deploy/helm/lakeside-mutual
+        run: |
+          set -euo pipefail
+          helm lint .
+          for values in values.yaml values-eks.yaml values-k3s.yaml values-otel-only.yaml; do
+            echo "::group::helm template -f ${values}"
+            helm template lakeside . -n lakeside-mutual -f values.yaml -f "${values}" \
+              --set dynatrace.envUrl=https://abc12345.live.dynatrace.com --set dynatrace.apiToken=dummy \
+              > "/tmp/rendered-${values}"
+            kubeconform -strict -summary -ignore-missing-schemas "/tmp/rendered-${values}"
+            echo "::endgroup::"
+          done
+      - name: Validate Dynatrace and collector manifests
+        run: |
+          kubeconform -summary -ignore-missing-schemas deploy/otel-collector/k8s/ deploy/dynatrace/*.yaml
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose config
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose --profile otel-collector --profile admin config --quiet
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: terraform validate (EC2 + k3s)
+        working-directory: deploy/aws/ec2-k3s
+        run: |
+          terraform fmt -check -diff
+          terraform init -backend=false -input=false
+          terraform validate
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          find . -name "*.sh" -not -path "*/node_modules/*" -print0 \
+            | xargs -0 shellcheck --severity=error
