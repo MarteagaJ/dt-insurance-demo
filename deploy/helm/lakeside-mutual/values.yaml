@@ -344,6 +344,7 @@ browserTraffic:
     oneagent.dynatrace.com/inject: "false"
   targetBaseUrl: ""          # empty = web-gateway Service portal port (see loadGenerator)
   agentConsoleUrl: ""        # empty = web-gateway Service agents port
+  underwriterConsoleUrl: ""  # empty = web-gateway Service underwriters port
   concurrency: 2             # BROWSER_CONCURRENCY
   pauseSeconds: 5            # BROWSER_PAUSE_SECONDS
   shmSize: 1Gi               # /dev/shm for Chromium

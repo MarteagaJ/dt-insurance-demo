@@ -202,7 +202,7 @@ Set `DT_ENV_URL` and `DT_API_TOKEN` (or `OTEL_COLLECTOR_ENDPOINT`) and it works.
   Exclude the flag control panel (8003 / 8083) from RUM.
 - **Without OneAgent (agentless RUM):** create an agentless web application in Dynatrace, copy its `<script …>` tag into `DT_RUM_SNIPPET`
   (compose) or `gateway.rumSnippet` (Helm), and the gateway injects it after `<head>` using `sub_filter`.
-- **What you get:** user sessions from the Playwright browsers (`browser-traffic`) around the clock, user actions for login, quote, claim and payment,
+- **What you get:** user sessions from the Playwright browsers (`browser-traffic`) around the clock on the portal, agent console and underwriter console, user actions for login, quote, claim and payment,
   Core Web Vitals, JS errors (`frontend.jsErrors` throws named errors like `ClaimFormValidationError`), and Session Replay if you enable it.
   The portal calls go through `/api/...` on the same origin, so RUM user actions link to the backend traces without extra CORS or
   correlation settings.

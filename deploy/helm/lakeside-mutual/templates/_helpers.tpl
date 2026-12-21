@@ -451,3 +451,7 @@ ports (gateway.service.ports, default 80 / 8081) differ from the container ports
 {{- define "lakeside.gatewayAgentsUrl" -}}
 http://web-gateway:{{ .Values.gateway.service.ports.agents | int }}
 {{- end -}}
+
+{{- define "lakeside.gatewayUnderwritersUrl" -}}
+http://web-gateway:{{ .Values.gateway.service.ports.underwriters | int }}
+{{- end -}}

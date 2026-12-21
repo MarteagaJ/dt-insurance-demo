@@ -2,7 +2,7 @@
 
 Always-on real-browser sessions (headless Chromium) that create Dynatrace **RUM** sessions, user actions, JavaScript
 errors (with the `frontend.jsErrors` flag) and session replays against the customer portal and the call-center
-console behind the `web-gateway`.
+console and the underwriter console behind the `web-gateway`.
 
 Each worker loops forever. Every session runs in a **new browser context** (a fresh RUM session) with a random desktop
 or mobile profile (viewport, user agent, locale, time zone) and runs one weighted journey with randomized think times:
@@ -12,10 +12,12 @@ or mobile profile (viewport, user agent, locale, time zone) and runs one weighte
 | `portal` | 5 | home → login as the demo user (RUM `identifyUser`) → policies → quote estimate → file a claim → billing (pay an invoice) → profile → home. Most steps are randomly skipped. |
 | `anonymous` | 3 | landing page → 1-3 instant estimates → sometimes the login page, then leaves |
 | `agent_console` | 2 | call-center console → search customers → open customer rows → back |
+| `underwriter` | 1.5 | underwriter console, read-only: 2-3 of policies (open details), quote requests (open one), customers (search, open one), in random order |
 
 Selectors prefer the `data-testid` attributes of the frontends (`nav-home`, `nav-policies`, `nav-quote`, `nav-claims`,
 `nav-billing`, `nav-profile`, `login-*`, `quote-*`, `claim-*`, `billing-*`, `customer-search`, `customer-row`) and fall back
 to text, role and CSS selectors, or to direct URLs (`/login`, `/policies`, `/quote`, `/claims`, `/billing`, `/profile`).
+The underwriter console has no test ids: that journey uses its menu items, the "Show Details" buttons and the search box.
 Inputs, native `<select>` elements and Semantic-UI style dropdowns are all handled.
 
 Resilience: a failed step is logged and the journey continues. A failed journey is logged and the worker moves on.
@@ -28,11 +30,12 @@ If Chromium crashes it is relaunched, and a watchdog restarts the browser when n
 |---|---|---|
 | `TARGET_BASE_URL` | `http://web-gateway:8000` | Customer portal |
 | `AGENT_CONSOLE_URL` | `http://web-gateway:8001` | Call-center console |
+| `UNDERWRITER_CONSOLE_URL` | `http://web-gateway:8002` | Underwriter console |
 | `BROWSER_CONCURRENCY` | `2` | Parallel sessions (one Chromium, one context per session) |
 | `BROWSER_PAUSE_SECONDS` | `5` | Average pause between sessions per worker (randomized from 0.5x to 1.5x) |
 | `BROWSER_HEADLESS` | `true` | |
 | `BROWSER_CHANNEL` | unset | `chrome` uses a locally installed Chrome (local development) |
-| `JOURNEY_WEIGHT_PORTAL` / `_ANONYMOUS` / `_AGENT` | `5` / `3` / `2` | |
+| `JOURNEY_WEIGHT_PORTAL` / `_ANONYMOUS` / `_AGENT` / `_UNDERWRITER` | `5` / `3` / `2` / `1.5` | `0` disables a journey |
 | `THINK_MIN_SECONDS` / `THINK_MAX_SECONDS` | `1` / `5` | Think time between actions |
 | `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` | `admin@example.com` / `1password` | |
 | `HEARTBEAT_SECONDS`, `WATCHDOG_SECONDS`, `JOURNEY_TIMEOUT_SECONDS` | `60`, `600`, `240` | |
@@ -42,7 +45,8 @@ If Chromium crashes it is relaunched, and a watchdog restarts the browser when n
 
 ```bash
 docker build -t browser-traffic . && docker run --shm-size=1g \
-  -e TARGET_BASE_URL=http://host.docker.internal:8000 -e AGENT_CONSOLE_URL=http://host.docker.internal:8001 browser-traffic
+  -e TARGET_BASE_URL=http://host.docker.internal:8000 -e AGENT_CONSOLE_URL=http://host.docker.internal:8001 \
+  -e UNDERWRITER_CONSOLE_URL=http://host.docker.internal:8002 browser-traffic
 # locally, with an installed Chrome
 pip install playwright==1.49.1 && BROWSER_CHANNEL=chrome BROWSER_HEADLESS=false python browser_traffic.py
 ```

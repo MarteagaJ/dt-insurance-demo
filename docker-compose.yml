@@ -487,6 +487,7 @@ services:
       DT_TAGS: dt-insurance-demo-service=browser-traffic
       TARGET_BASE_URL: http://web-gateway:8000
       AGENT_CONSOLE_URL: http://web-gateway:8001
+      UNDERWRITER_CONSOLE_URL: http://web-gateway:8002
       BROWSER_CONCURRENCY: ${BROWSER_CONCURRENCY:-2}
       BROWSER_PAUSE_SECONDS: ${BROWSER_PAUSE_SECONDS:-5}
     shm_size: "1gb"

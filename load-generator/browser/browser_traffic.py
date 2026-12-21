@@ -6,6 +6,7 @@ random viewport, user agent, locale and time zone, and runs one weighted journey
   portal          login -> policies -> quote -> claim -> billing (-> profile)
   anonymous       landing page -> instant estimate(s) -> leaves (sometimes via the login page)
   agent_console   call-center console: search customers, open customer rows
+  underwriter     underwriter console (read-only): policies, quote requests, customers, detail pages
 
 Selectors use the data-testid attributes added to the frontends, with text/role/CSS fallbacks.
 Every error is caught and logged, the browser is relaunched if it crashes, and a heartbeat is logged.
@@ -32,6 +33,7 @@ def _env(name: str, default: str) -> str:
 
 TARGET_BASE_URL = _env("TARGET_BASE_URL", "http://web-gateway:8000").rstrip("/")
 AGENT_CONSOLE_URL = _env("AGENT_CONSOLE_URL", "http://web-gateway:8001").rstrip("/")
+UNDERWRITER_CONSOLE_URL = _env("UNDERWRITER_CONSOLE_URL", "http://web-gateway:8002").rstrip("/")
 BROWSER_CONCURRENCY = max(1, int(_env("BROWSER_CONCURRENCY", "2")))
 BROWSER_PAUSE_SECONDS = float(_env("BROWSER_PAUSE_SECONDS", "5"))
 BROWSER_HEADLESS = _env("BROWSER_HEADLESS", "true").lower() != "false"
@@ -48,6 +50,7 @@ JOURNEY_WEIGHTS = {
     "portal": float(_env("JOURNEY_WEIGHT_PORTAL", "5")),
     "anonymous": float(_env("JOURNEY_WEIGHT_ANONYMOUS", "3")),
     "agent_console": float(_env("JOURNEY_WEIGHT_AGENT", "2")),
+    "underwriter": float(_env("JOURNEY_WEIGHT_UNDERWRITER", "1.5")),
 }
 WATCHDOG_SECONDS = float(_env("WATCHDOG_SECONDS", "600"))
 LAUNCH_ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]
@@ -388,10 +391,90 @@ async def agent_console_journey(page: Page) -> None:
             await step("agent.home", goto(page, AGENT_CONSOLE_URL + "/"))
 
 
+async def underwriter_menu(page: Page, text: str, path: str) -> None:
+    """Use the Semantic UI menu like a user; fall back to the URL."""
+    item = page.locator(".ui.menu .item").filter(has_text=text).first
+    if await visible(item, timeout=4000):
+        await item.click()
+    else:
+        await goto(page, UNDERWRITER_CONSOLE_URL + path)
+    try:
+        await page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+async def open_details(page: Page, name: str, back_text: str, back_path: str) -> None:
+    """Open one row's "Show Details" (from the first 10 rows), read it, then return via the menu."""
+    buttons = page.locator(":is(a, button):has-text('Show Details')")
+    if not await visible(buttons.first, timeout=8000):
+        raise RuntimeError("no %s rows" % name)
+    await buttons.nth(random.randrange(min(await buttons.count(), 10))).click()
+    try:
+        await page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:  # noqa: BLE001
+        pass
+    await think(2, 6)
+    await scroll_around(page)
+    if random.random() < 0.5:
+        await page.go_back(wait_until="domcontentloaded", timeout=NAV_TIMEOUT_MS)
+    else:
+        await underwriter_menu(page, back_text, back_path)
+    await think(1, 3)
+
+
+async def underwriter_policies(page: Page) -> None:
+    await underwriter_menu(page, "Policies", "/")
+    await think()
+    await scroll_around(page)
+    for _ in range(random.choice([0, 1, 1, 2])):
+        await step("underwriter.policy_detail", open_details(page, "policy", "Policies", "/"))
+
+
+async def underwriter_quote_requests(page: Page) -> None:
+    await underwriter_menu(page, "Insurance Quote Requests", "/insurance-quote-requests")
+    await think()
+    if random.random() < 0.7:
+        await step("underwriter.quote_request_detail",
+                   open_details(page, "quote request", "Insurance Quote Requests", "/insurance-quote-requests"))
+
+
+async def underwriter_customers(page: Page) -> None:
+    await underwriter_menu(page, "Customers", "/customers")
+    await think()
+    if random.random() < 0.6:
+        search = page.locator("input[placeholder*='Search' i]").first
+        if await visible(search, timeout=4000):
+            await search.click()
+            await search.fill("")
+            await search.press_sequentially(random.choice(SEARCH_TERMS), delay=random.randint(40, 120))
+            await search.press("Enter")
+            try:
+                await page.wait_for_load_state("networkidle", timeout=8000)
+            except Exception:  # noqa: BLE001
+                pass
+            await think(1, 3)
+    if random.random() < 0.6:
+        await step("underwriter.customer_detail", open_details(page, "customer", "Customers", "/customers"))
+
+
+async def underwriter_journey(page: Page) -> None:
+    """Read-only: an underwriter reviewing the book. Nothing is created or changed."""
+    await goto(page, UNDERWRITER_CONSOLE_URL + "/")
+    await think()
+    sections = [("underwriter.policies", underwriter_policies),
+                ("underwriter.quote_requests", underwriter_quote_requests),
+                ("underwriter.customers", underwriter_customers)]
+    random.shuffle(sections)
+    for name, section in sections[:random.randint(2, 3)]:
+        await step(name, section(page))
+
+
 JOURNEYS: Dict[str, Callable[[Page], Awaitable[None]]] = {
     "portal": portal_journey,
     "anonymous": anonymous_journey,
     "agent_console": agent_console_journey,
+    "underwriter": underwriter_journey,
 }
 
 
@@ -458,8 +541,8 @@ async def heartbeat(manager: BrowserManager) -> None:
 
 async def main() -> None:
     log.info(
-        "browser traffic starting: portal=%s agent=%s concurrency=%d pause=%.1fs headless=%s weights=%s",
-        TARGET_BASE_URL, AGENT_CONSOLE_URL, BROWSER_CONCURRENCY, BROWSER_PAUSE_SECONDS, BROWSER_HEADLESS,
+        "browser traffic starting: portal=%s agent=%s underwriter=%s concurrency=%d pause=%.1fs headless=%s weights=%s",
+        TARGET_BASE_URL, AGENT_CONSOLE_URL, UNDERWRITER_CONSOLE_URL, BROWSER_CONCURRENCY, BROWSER_PAUSE_SECONDS, BROWSER_HEADLESS,
         JOURNEY_WEIGHTS,
     )
     stop = asyncio.Event()

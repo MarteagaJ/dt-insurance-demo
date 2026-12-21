@@ -5,6 +5,7 @@
 {{- $env = mergeOverwrite $env (dict
       "TARGET_BASE_URL" ($bt.targetBaseUrl | default (include "lakeside.gatewayPortalUrl" .))
       "AGENT_CONSOLE_URL" ($bt.agentConsoleUrl | default (include "lakeside.gatewayAgentsUrl" .))
+      "UNDERWRITER_CONSOLE_URL" ($bt.underwriterConsoleUrl | default (include "lakeside.gatewayUnderwritersUrl" .))
       "BROWSER_CONCURRENCY" (toString $bt.concurrency)
       "BROWSER_PAUSE_SECONDS" (toString $bt.pauseSeconds)
     ) }}
