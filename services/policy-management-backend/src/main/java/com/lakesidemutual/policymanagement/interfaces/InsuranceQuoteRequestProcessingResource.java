@@ -12,12 +12,15 @@ import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.lakesidemutual.policymanagement.domain.insurancequoterequest.InsuranceQuoteEntity;
@@ -57,11 +60,21 @@ public class InsuranceQuoteRequestProcessingResource {
 	@Autowired
 	private CustomerSelfServiceMessageProducer customerSelfServiceMessageProducer;
 
-	@Operation(summary = "Get all Insurance Quote Requests.")
+	/* Demo change: the list grows without bound under continuous load, and the underwriter console renders it as
+	 * one table, so return only the most recent requests by default (env LAKESIDE_QUOTEREQUESTS_LISTLIMIT). */
+	@Value("${lakeside.quote-requests.list-limit:200}")
+	private int defaultListLimit;
+
+	@Operation(summary = "Get the most recent Insurance Quote Requests, newest first.")
 	@GetMapping
-	public ResponseEntity<List<InsuranceQuoteRequestDto>> getInsuranceQuoteRequests() {
-		logger.debug("Fetching all Insurance Quote Requests");
-		List<InsuranceQuoteRequestAggregateRoot> quoteRequests = insuranceQuoteRequestRepository.findAllByOrderByDateDesc();
+	public ResponseEntity<List<InsuranceQuoteRequestDto>> getInsuranceQuoteRequests(
+			@Parameter(description = "maximum number of requests to return (default: lakeside.quote-requests.list-limit, 0 = all)")
+			@RequestParam(value = "limit", required = false) Integer limit) {
+		int max = limit != null ? limit : defaultListLimit;
+		logger.debug("Fetching Insurance Quote Requests (limit {})", max);
+		List<InsuranceQuoteRequestAggregateRoot> quoteRequests = max > 0
+				? insuranceQuoteRequestRepository.findAllByOrderByDateDesc(PageRequest.of(0, max))
+				: insuranceQuoteRequestRepository.findAllByOrderByDateDesc();
 		List<InsuranceQuoteRequestDto> quoteRequestDtos = quoteRequests.stream().map(InsuranceQuoteRequestDto::fromDomainObject).collect(Collectors.toList());
 		return ResponseEntity.ok(quoteRequestDtos);
 	}

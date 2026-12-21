@@ -88,6 +88,7 @@ The application is configured to connect to the Spring Boot Admin on startup. Se
 | `CUSTOMERCORE_BASEURL` | `http://localhost:8110` | Customer Core base URL |
 | `CUSTOMERCORE_APIKEY` | `999ab497f8ec1052` | API key sent to Customer Core |
 | `AUTO_QUOTE_RESPONSE` | `true` | Answer new insurance quote requests automatically |
+| `LAKESIDE_QUOTEREQUESTS_LISTLIMIT` | `200` | `GET /insurance-quote-requests` returns only the newest N (the list grows without bound under load; `?limit=0` returns all) |
 | `QUOTE_SERVICE_URL` | `http://localhost:8210` | quote-rating-service (`POST /api/quotes/rate`) |
 | `BILLING_SERVICE_URL` | `http://localhost:8240` | billing-service (`POST /api/invoices`) |
 

@@ -2,6 +2,7 @@ package com.lakesidemutual.policymanagement.infrastructure;
 
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import org.microserviceapipatterns.domaindrivendesign.Repository;
@@ -16,4 +17,5 @@ import com.lakesidemutual.policymanagement.domain.insurancequoterequest.Insuranc
 public interface InsuranceQuoteRequestRepository extends JpaRepository<InsuranceQuoteRequestAggregateRoot, Long>, Repository {
 	List<InsuranceQuoteRequestAggregateRoot> findByCustomerInfo_CustomerId(CustomerId customerId);
 	List<InsuranceQuoteRequestAggregateRoot> findAllByOrderByDateDesc();
+	List<InsuranceQuoteRequestAggregateRoot> findAllByOrderByDateDesc(Pageable pageable);
 }
