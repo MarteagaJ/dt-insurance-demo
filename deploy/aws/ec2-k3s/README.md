@@ -53,7 +53,9 @@ kubectl -n dynatrace get dynakube
 
 ### Updating
 
-* New images on the same tag: `kubectl -n lakeside-mutual rollout restart deploy`.
+* New images on the same tag: `kubectl -n lakeside-mutual rollout restart deploy` (the k3s overlay pulls `Always`).
+* Chart changes only: `cd /opt/dt-insurance-demo && sudo git pull && sudo helm upgrade lakeside deploy/helm/lakeside-mutual -n lakeside-mutual --reset-then-reuse-values`
+  (with `KUBECONFIG=/etc/rancher/k3s/k3s.yaml`). Use `--reset-then-reuse-values`, not `--reuse-values`, which keeps the old chart defaults.
 * New chart/scripts: `cd /opt/dt-insurance-demo && sudo git pull && sudo -E bash deploy/aws/ec2-k3s/bootstrap.sh`
   (re-export the tokens first, or read them with `aws ssm get-parameter --with-decryption --name /lakeside-mutual-demo/dt_api_token`).
 * Changing user-data inputs in Terraform (`repo_branch`, `image_tag`, `dynakube_mode`, `dt_env_url`, ...) **replaces the instance**

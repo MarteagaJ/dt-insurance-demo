@@ -5,9 +5,10 @@
 
 global:
   deploymentEnv: demo-k3s
-  # Images are pulled once and cached on the node.
+  # Always: a pod restart picks up a newer :latest from GHCR (unchanged layers stay cached on the
+  # node, so this is only a manifest check). IfNotPresent would pin whatever was pulled first.
   image:
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
 
 postgres:
   persistence:
