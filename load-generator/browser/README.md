@@ -12,12 +12,12 @@ or mobile profile (viewport, user agent, locale, time zone) and runs one weighte
 | `portal` | 5 | home → login as the demo user (RUM `identifyUser`) → policies → quote estimate → file a claim → billing (pay an invoice) → profile → home. Most steps are randomly skipped. |
 | `anonymous` | 3 | landing page → 1-3 instant estimates → sometimes the login page, then leaves |
 | `agent_console` | 2 | call-center console → search customers → open customer rows → back |
-| `underwriter` | 1.5 | underwriter console, read-only: 2-3 of policies (open details), quote requests (open one), customers (search, open one), in random order |
+| `underwriter` | 1.5 | underwriter console, read-only: 2-3 of policies (open details), quote requests (open one), customers (search, "Manage Policy" on one), in random order |
 
 Selectors prefer the `data-testid` attributes of the frontends (`nav-home`, `nav-policies`, `nav-quote`, `nav-claims`,
 `nav-billing`, `nav-profile`, `login-*`, `quote-*`, `claim-*`, `billing-*`, `customer-search`, `customer-row`) and fall back
 to text, role and CSS selectors, or to direct URLs (`/login`, `/policies`, `/quote`, `/claims`, `/billing`, `/profile`).
-The underwriter console has no test ids: that journey uses its menu items, the "Show Details" buttons and the search box.
+The underwriter console has no test ids: that journey uses its menu items, the "Show Details" and "Manage Policy" buttons and the search box.
 Inputs, native `<select>` elements and Semantic-UI style dropdowns are all handled.
 
 Resilience: a failed step is logged and the journey continues. A failed journey is logged and the worker moves on.

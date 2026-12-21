@@ -394,9 +394,14 @@ async def agent_console_journey(page: Page) -> None:
 async def underwriter_menu(page: Page, text: str, path: str) -> None:
     """Use the Semantic UI menu like a user; fall back to the URL."""
     item = page.locator(".ui.menu .item").filter(has_text=text).first
+    clicked = False
     if await visible(item, timeout=4000):
-        await item.click()
-    else:
+        try:
+            await item.click(timeout=5000)
+            clicked = True
+        except Exception:  # noqa: BLE001 - e.g. mid-navigation re-render; use the URL instead
+            pass
+    if not clicked:
         await goto(page, UNDERWRITER_CONSOLE_URL + path)
     try:
         await page.wait_for_load_state("networkidle", timeout=8000)
@@ -404,9 +409,13 @@ async def underwriter_menu(page: Page, text: str, path: str) -> None:
         pass
 
 
-async def open_details(page: Page, name: str, back_text: str, back_path: str) -> None:
-    """Open one row's "Show Details" (from the first 10 rows), read it, then return via the menu."""
-    buttons = page.locator(":is(a, button):has-text('Show Details')")
+def row_buttons(page: Page, label: str) -> Locator:
+    return page.locator(":is(a, button):has-text('%s')" % label)
+
+
+async def open_details(page: Page, name: str, back_text: str, back_path: str, label: str = "Show Details") -> None:
+    """Open one row's detail button (from the first 10 rows), read it, then return via the menu."""
+    buttons = row_buttons(page, label)
     if not await visible(buttons.first, timeout=8000):
         raise RuntimeError("no %s rows" % name)
     await buttons.nth(random.randrange(min(await buttons.count(), 10))).click()
@@ -454,8 +463,10 @@ async def underwriter_customers(page: Page) -> None:
             except Exception:  # noqa: BLE001
                 pass
             await think(1, 3)
-    if random.random() < 0.6:
-        await step("underwriter.customer_detail", open_details(page, "customer", "Customers", "/customers"))
+    # The customer list's row button is "Manage Policy". A search can match no one: then just move on.
+    if random.random() < 0.6 and await visible(row_buttons(page, "Manage Policy").first, timeout=5000):
+        await step("underwriter.customer_detail",
+                   open_details(page, "customer", "Customers", "/customers", label="Manage Policy"))
 
 
 async def underwriter_journey(page: Page) -> None:
