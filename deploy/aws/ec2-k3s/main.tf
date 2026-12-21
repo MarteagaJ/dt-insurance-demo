@@ -17,6 +17,10 @@ provider "aws" {
   default_tags {
     tags = local.common_tags
   }
+  # Tags added by account automation (e.g. ACE:CREATED-BY): leave them in place.
+  ignore_tags {
+    key_prefixes = ["ACE:"]
+  }
 }
 
 locals {
