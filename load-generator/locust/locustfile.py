@@ -129,6 +129,10 @@ class ApiUser(HttpUser):
                 else:
                     snippet = (resp.text or "")[:160].replace("\n", " ")
                     resp.failure("HTTP %s: %s" % (resp.status_code, snippet or resp.reason))
+                    if resp.status_code == 401 and path.startswith(SS) and getattr(self, "token", None):
+                        # customer-self-service-backend signs JWTs with a key generated at startup, so
+                        # every restart logs everyone out. Drop the token; ensure_session() logs in again.
+                        self.token = None
                 return resp.status_code, body
         except Exception as exc:  # noqa: BLE001 - never let a request error kill the user
             log.debug("request %s %s failed: %r", method, name, exc)
