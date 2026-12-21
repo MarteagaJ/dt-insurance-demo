@@ -34,6 +34,10 @@ jobs:
             for s in $(grep -A1 'secretKeyRef:' "/tmp/rendered-${values}" | awk '/name:/ {print $2}' | sort -u); do
               grep -qE "^  name: ${s}$" "/tmp/rendered-${values}" || { echo "::error::Secret ${s} is referenced but not rendered"; exit 1; }
             done
+            # In-cluster traffic must use the web-gateway Service ports, not the container ports 8000-8003.
+            if grep -nE 'http://web-gateway:800[0-3]' "/tmp/rendered-${values}"; then
+              echo "::error::web-gateway is addressed by a container port; use the Service ports"; exit 1
+            fi
             echo "::endgroup::"
           done
       - name: Validate Dynatrace and collector manifests

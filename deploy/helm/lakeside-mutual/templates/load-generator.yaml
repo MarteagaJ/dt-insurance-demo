@@ -3,9 +3,9 @@
 {{- if $lg.enabled }}
 {{- $env := include "lakeside.env.meta" (dict "root" . "name" "load-generator") | fromYaml }}
 {{- $env = mergeOverwrite $env (dict
-      "TARGET_BASE_URL" ($lg.targetBaseUrl | default "http://web-gateway:8000")
-      "AGENT_CONSOLE_URL" ($lg.agentConsoleUrl | default "http://web-gateway:8001")
-      "LOCUST_HOST" ($lg.targetBaseUrl | default "http://web-gateway:8000")
+      "TARGET_BASE_URL" ($lg.targetBaseUrl | default (include "lakeside.gatewayPortalUrl" .))
+      "AGENT_CONSOLE_URL" ($lg.agentConsoleUrl | default (include "lakeside.gatewayAgentsUrl" .))
+      "LOCUST_HOST" ($lg.targetBaseUrl | default (include "lakeside.gatewayPortalUrl" .))
       "LOAD_SHAPE" ($lg.loadShape | default "diurnal")
       "MIN_USERS" (toString $lg.minUsers)
       "MAX_USERS" (toString $lg.maxUsers)

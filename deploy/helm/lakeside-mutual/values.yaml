@@ -315,8 +315,10 @@ loadGenerator:
   podAnnotations:
     dynatrace.com/inject: "false"
     oneagent.dynatrace.com/inject: "false"
-  targetBaseUrl: http://web-gateway:8000     # TARGET_BASE_URL (in-cluster, gateway port 8000)
-  agentConsoleUrl: http://web-gateway:8001   # AGENT_CONSOLE_URL
+  # TARGET_BASE_URL / AGENT_CONSOLE_URL. Empty = the web-gateway Service's portal and agents ports
+  # (gateway.service.ports: http://web-gateway and http://web-gateway:8081 by default).
+  targetBaseUrl: ""
+  agentConsoleUrl: ""
   loadShape: diurnal         # LOAD_SHAPE: diurnal (24h sine MIN..MAX users) | constant
   minUsers: 5                # MIN_USERS
   maxUsers: 25               # MAX_USERS
@@ -340,8 +342,8 @@ browserTraffic:
   podAnnotations:
     dynatrace.com/inject: "false"
     oneagent.dynatrace.com/inject: "false"
-  targetBaseUrl: http://web-gateway:8000
-  agentConsoleUrl: http://web-gateway:8001
+  targetBaseUrl: ""          # empty = web-gateway Service portal port (see loadGenerator)
+  agentConsoleUrl: ""        # empty = web-gateway Service agents port
   concurrency: 2             # BROWSER_CONCURRENCY
   pauseSeconds: 5            # BROWSER_PAUSE_SECONDS
   shmSize: 1Gi               # /dev/shm for Chromium

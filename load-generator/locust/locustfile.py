@@ -568,6 +568,8 @@ def _on_init(environment, **_kwargs) -> None:
 
 
 READY_TIMEOUT_SECONDS = int(_env("READY_TIMEOUT_SECONDS", "600"))
+_ready_deadline: float | None = None
+_ready_done = False
 
 
 @events.test_start.add_listener
@@ -577,19 +579,29 @@ def _wait_for_app(environment, **_kwargs) -> None:
     The Java backends report healthy before their demo users are seeded, so traffic that starts with the
     containers would otherwise record a burst of failed logins (noise in Dynatrace) on every fresh deploy.
     """
-    if isinstance(environment.runner, WorkerRunner):
+    global _ready_deadline, _ready_done
+    if isinstance(environment.runner, WorkerRunner) or _ready_done:
         return
     import requests  # bundled with locust
 
-    deadline = time.time() + READY_TIMEOUT_SECONDS
-    while time.time() < deadline:
+    # Locust kills and re-fires this hook whenever the load shape changes before users spawn (every
+    # minute or so with the diurnal jitter), so the deadline is fixed at the first call, not per call.
+    if _ready_deadline is None:
+        _ready_deadline = time.time() + READY_TIMEOUT_SECONDS
+        log.info("waiting up to %ss for a demo login at %s", READY_TIMEOUT_SECONDS, TARGET_BASE_URL)
+    last_error = "no attempt yet"
+    while time.time() < _ready_deadline:
         try:
             r = requests.post(TARGET_BASE_URL + SS + "/auth", timeout=5,
                               json={"email": DEMO_USER_EMAIL, "password": DEMO_USER_PASSWORD})
             if r.status_code == 200 and r.json().get("token"):
                 log.info("application ready (demo login works); starting load")
+                _ready_done = True
                 return
-        except Exception:  # noqa: BLE001 - not up yet
-            pass
+            last_error = "HTTP %s" % r.status_code
+        except Exception as e:  # noqa: BLE001 - not up yet
+            last_error = type(e).__name__
         gevent.sleep(5)
-    log.warning("application not ready after %ss; starting load anyway", READY_TIMEOUT_SECONDS)
+    _ready_done = True
+    log.warning("application not ready after %ss (last: %s); starting load anyway",
+                READY_TIMEOUT_SECONDS, last_error)

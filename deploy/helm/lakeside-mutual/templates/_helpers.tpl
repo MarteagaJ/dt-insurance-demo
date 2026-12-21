@@ -438,3 +438,16 @@ FROM unnest(ARRAY[
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = db)
 \gexec
 {{- end -}}
+
+{{/*
+In-cluster gateway URLs for the traffic generators. They go through the web-gateway Service, whose
+ports (gateway.service.ports, default 80 / 8081) differ from the container ports 8000-8003.
+*/}}
+{{- define "lakeside.gatewayPortalUrl" -}}
+{{- $p := .Values.gateway.service.ports.portal | int -}}
+{{- if eq $p 80 }}http://web-gateway{{ else }}http://web-gateway:{{ $p }}{{ end -}}
+{{- end -}}
+
+{{- define "lakeside.gatewayAgentsUrl" -}}
+http://web-gateway:{{ .Values.gateway.service.ports.agents | int }}
+{{- end -}}
