@@ -44,7 +44,7 @@ scripts/run-local.sh, stop-local.sh    no-container local run
 | Credential | Used by | Scopes |
 |---|---|---|
 | `DT_ENV_URL` | everything | `https://<env-id>.live.dynatrace.com` (classic URL, no trailing slash) |
-| `DT_API_TOKEN` (app token) | services: OTel direct export, flag-change events, bizevents | `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest` |
+| `DT_API_TOKEN` (app token) | services: OTel direct export, flag-change events, bizevents | Platform token (`dt0s16…`): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. Classic token (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest` |
 | Operator token | Dynatrace Operator (k8s) | see [dynatrace/README.md](dynatrace/README.md#tokens-and-scopes) |
 | Data ingest token | Operator / ActiveGate / telemetryIngest | `metrics.ingest`, `logs.ingest`, `openTelemetryTrace.ingest` |
 

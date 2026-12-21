@@ -5,6 +5,7 @@
 // (including "not configured") is recorded in a ring buffer shown by the control panel.
 
 const log = require('./logger');
+const { dtAuthHeader } = require('./otel-config');
 
 const DEFAULT_SELECTOR = 'type(PROCESS_GROUP),tag("dt-insurance-demo-service:{service}")';
 const TIMEOUT_MS = 5000;
@@ -124,7 +125,7 @@ class DynatraceEvents {
       method: 'POST',
       headers: {
         'content-type': 'application/json; charset=utf-8',
-        authorization: `Api-Token ${this.token}`,
+        authorization: dtAuthHeader(this.token),
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(TIMEOUT_MS),

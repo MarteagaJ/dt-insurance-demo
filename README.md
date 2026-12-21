@@ -137,7 +137,7 @@ You only set environment variables (or Helm values); the code already contains t
 | Variable | Purpose |
 |---|---|
 | `DT_ENV_URL` | `https://<env-id>.live.dynatrace.com` (Managed: `https://<host>/e/<env-id>`) |
-| `DT_API_TOKEN` | Scopes: `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest` |
+| `DT_API_TOKEN` | **Platform token** (`dt0s16…`, recommended): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. Or a classic token (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The `Bearer`/`Api-Token` scheme is picked from the prefix |
 | `OTEL_EXPORT_TARGET` | `auto` (default) · `dynatrace` · `collector` · `none` |
 | `OTEL_COLLECTOR_ENDPOINT` / `_PROTOCOL` / `_HEADERS` | Send OTLP to a collector (for example a BindPlane agent) instead of directly to Dynatrace |
 | `OTEL_AUTO_INSTRUMENTATION` | `true` loads OTel auto-instrumentation into the Java/Node/.NET services (OTel-only mode) |

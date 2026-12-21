@@ -125,7 +125,7 @@ data:
       otlp_http:
         endpoint: ${env:DT_ENV_URL}/api/v2/otlp
         headers:
-          Authorization: "Api-Token ${env:DT_API_TOKEN}"
+          Authorization: "${env:DT_AUTH_SCHEME:-Api-Token} ${env:DT_API_TOKEN}"   # DT_AUTH_SCHEME=Bearer for a platform token (dt0s16...)
 
     service:
       extensions: [health_check]
@@ -183,6 +183,8 @@ spec:
                 secretKeyRef:
                   name: lakeside-mutual-dynatrace
                   key: DT_API_TOKEN
+            - name: DT_AUTH_SCHEME
+              value: Api-Token   # Bearer when DT_API_TOKEN is a platform token (dt0s16...)
             - name: DT_TAGS
               value: dt-insurance-demo-service=otel-collector
           ports:

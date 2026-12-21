@@ -122,7 +122,7 @@ undici, …) and exports spans to the resolved target. The background flag poll 
 | `OTEL_EXPORT_TARGET` | Result |
 |---|---|
 | `auto` (default) | `collector` if `OTEL_COLLECTOR_ENDPOINT` is set, else `dynatrace` if `DT_ENV_URL` and `DT_API_TOKEN` are set, else `none` |
-| `dynatrace` | `{DT_ENV_URL}/api/v2/otlp/v1/{traces,metrics}`, http/protobuf, `Authorization: Api-Token …`, delta |
+| `dynatrace` | `{DT_ENV_URL}/api/v2/otlp/v1/{traces,metrics}`, http/protobuf, `Authorization: Bearer …` (platform token) or `Api-Token …` (classic), delta |
 | `collector` | `OTEL_COLLECTOR_ENDPOINT` with `OTEL_COLLECTOR_PROTOCOL` (`http/protobuf` or `grpc`) and `OTEL_COLLECTOR_HEADERS`; delta unless `OTEL_COLLECTOR_METRICS_TEMPORALITY=cumulative` |
 | `none` | No exporters; logged once |
 

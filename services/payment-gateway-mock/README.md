@@ -45,7 +45,7 @@ If both flags are on, `feature_flag.key` holds the flag that decided the outcome
 Code lives in `internal/telemetry` (a copy of billing-service's package, so each service is its own module and build context).
 
 * **Export target**: the ARCHITECTURE.md §6.2 rules: `OTEL_EXPORTER_OTLP_ENDPOINT` escape hatch, else `OTEL_EXPORT_TARGET` =
-  `auto` | `dynatrace` | `collector` | `none`, Dynatrace `Api-Token` header, collector headers and protocol, delta temporality.
+  `auto` | `dynatrace` | `collector` | `none`, Dynatrace `Bearer` (platform token) / `Api-Token` (classic) header, collector headers and protocol, delta temporality.
   The resolved target and endpoint are logged once at startup. The token is never logged.
 * **Resource**: `service.name=payment-gateway-mock`, `service.version`, `service.namespace=lakeside-mutual`,
   `deployment.environment`, `OTEL_RESOURCE_ATTRIBUTES` and the Dynatrace enrichment files when present.

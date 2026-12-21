@@ -91,7 +91,7 @@ func ResolveExportConfig() ExportConfig {
 			Target:      TargetDynatrace,
 			Endpoint:    dtURL + "/api/v2/otlp",
 			Protocol:    ProtocolHTTP,
-			Headers:     map[string]string{"Authorization": "Api-Token " + dtToken},
+			Headers:     map[string]string{"Authorization": DTAuthHeader(dtToken)},
 			Temporality: TemporalityDelta,
 		}
 	case TargetCollector: // Rule 4
@@ -148,4 +148,25 @@ func ParseHeaders(raw string) map[string]string {
 // signalURL joins the base endpoint and an OTLP/HTTP signal path such as /v1/traces.
 func signalURL(base, path string) string {
 	return strings.TrimRight(base, "/") + path
+}
+
+// DTAuthHeader returns the Authorization value for a Dynatrace token: classic access tokens (dt0c01...)
+// use the "Api-Token" scheme, platform tokens (dt0s16...) use "Bearer". DT_API_TOKEN_TYPE=platform|classic
+// overrides the prefix detection; a value that already carries a scheme is used as is.
+func DTAuthHeader(token string) string {
+	t := strings.TrimSpace(token)
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("DT_API_TOKEN_TYPE"))) {
+	case "platform":
+		return "Bearer " + t
+	case "classic":
+		return "Api-Token " + t
+	}
+	lt := strings.ToLower(t)
+	if strings.HasPrefix(lt, "bearer ") || strings.HasPrefix(lt, "api-token ") {
+		return t
+	}
+	if strings.HasPrefix(t, "dt0s") {
+		return "Bearer " + t
+	}
+	return "Api-Token " + t
 }

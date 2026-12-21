@@ -48,4 +48,21 @@ SQLITE_PATH = _env("SQLITE_PATH", "/tmp/claims.db")
 # Dynatrace (§6.1)
 DT_ENV_URL = _env("DT_ENV_URL").rstrip("/")
 DT_API_TOKEN = _env("DT_API_TOKEN")
+DT_API_TOKEN_TYPE = _env("DT_API_TOKEN_TYPE", "auto").lower()
+
+
+def dt_auth_header(token: str) -> str:
+    """Authorization value for a Dynatrace token.
+
+    Classic access tokens (dt0c01...) use the "Api-Token" scheme, platform tokens (dt0s16...) use
+    "Bearer". DT_API_TOKEN_TYPE=platform|classic overrides the prefix detection.
+    """
+    t = (token or "").strip()
+    if DT_API_TOKEN_TYPE == "platform":
+        return "Bearer " + t
+    if DT_API_TOKEN_TYPE == "classic":
+        return "Api-Token " + t
+    if t.lower().startswith(("bearer ", "api-token ")):
+        return t
+    return ("Bearer " if t.startswith("dt0s") else "Api-Token ") + t
 BIZEVENTS_ENABLED = _env("BIZEVENTS_ENABLED", "true").lower() == "true"

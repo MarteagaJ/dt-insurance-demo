@@ -79,7 +79,7 @@ function resolveExportConfig() {
       target,
       endpoint,
       protocol: 'http/protobuf',
-      headers: { Authorization: `Api-Token ${dtToken}` },
+      headers: { Authorization: dtAuthHeader(dtToken) },
       temporality: 'delta',
       signalUrl: (signal) => `${endpoint}/v1/${signal}`,
     };
@@ -170,7 +170,22 @@ function isTrue(name, def = false) {
   return ['true', '1', 'yes', 'on'].includes(v.toLowerCase());
 }
 
+/**
+ * Authorization header value for a Dynatrace token: classic access tokens (dt0c01...) use the
+ * "Api-Token" scheme, platform tokens (dt0s16...) use "Bearer". DT_API_TOKEN_TYPE=platform|classic
+ * overrides the prefix detection; a value that already carries a scheme is used as is.
+ */
+function dtAuthHeader(token, type = process.env.DT_API_TOKEN_TYPE) {
+  const t = String(token || '').trim();
+  const mode = String(type || 'auto').trim().toLowerCase();
+  if (mode === 'platform') return `Bearer ${t}`;
+  if (mode === 'classic') return `Api-Token ${t}`;
+  if (/^(bearer|api-token)\s/i.test(t)) return t;
+  return t.startsWith('dt0s') ? `Bearer ${t}` : `Api-Token ${t}`;
+}
+
 module.exports = {
+  dtAuthHeader,
   resolveExportConfig,
   buildResourceAttributes,
   parseKeyValueList,

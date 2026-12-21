@@ -90,7 +90,7 @@ public sealed class OtelExportConfig
                     Target = TargetDynatrace,
                     Endpoint = dtUrl + "/api/v2/otlp",
                     Protocol = OtlpExportProtocol.HttpProtobuf,
-                    Headers = "Authorization=Api-Token " + dtToken,
+                    Headers = "Authorization=" + DtAuthHeader(dtToken),
                     Temporality = MetricReaderTemporalityPreference.Delta,
                 };
 
@@ -147,6 +147,22 @@ public sealed class OtelExportConfig
         {
             options.Headers = Headers;
         }
+    }
+
+    /// <summary>
+    /// Authorization value for a Dynatrace token: classic access tokens (dt0c01...) use the "Api-Token"
+    /// scheme, platform tokens (dt0s16...) use "Bearer". DT_API_TOKEN_TYPE=platform|classic overrides
+    /// the prefix detection; a value that already carries a scheme is used as is.
+    /// </summary>
+    public static string DtAuthHeader(string token)
+    {
+        var t = (token ?? string.Empty).Trim();
+        var mode = (Environment.GetEnvironmentVariable("DT_API_TOKEN_TYPE") ?? "auto").Trim().ToLowerInvariant();
+        if (mode == "platform") return "Bearer " + t;
+        if (mode == "classic") return "Api-Token " + t;
+        if (t.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
+            t.StartsWith("Api-Token ", StringComparison.OrdinalIgnoreCase)) return t;
+        return (t.StartsWith("dt0s", StringComparison.Ordinal) ? "Bearer " : "Api-Token ") + t;
     }
 
     private static OtelExportConfig None(string reason) => new() { Target = TargetNone, Reason = reason };

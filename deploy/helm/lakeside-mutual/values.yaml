@@ -42,9 +42,11 @@ global:
 # ---------------------------------------------------------------------------
 dynatrace:
   envUrl: ""                 # https://<env-id>.live.dynatrace.com (no trailing slash, not the .apps URL)
-  # Scopes: openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest, bizevents.ingest
+  # Classic token (dt0c01..., sent as Api-Token): openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest, bizevents.ingest
   apiToken: ""
-  # Use a pre-created Secret instead (keys DT_ENV_URL, DT_API_TOKEN, optional OTEL_COLLECTOR_HEADERS):
+  # Platform token (dt0s16..., sent as Bearer) with openpipeline:traces:ingest, openpipeline:metrics:ingest,
+  # openpipeline:logs:ingest, openpipeline:events.davis:ingest, openpipeline:bizevents:ingest; or a classic token.
+  # Use a pre-created Secret instead (keys DT_ENV_URL, DT_API_TOKEN, optional DT_API_TOKEN_TYPE, OTEL_COLLECTOR_HEADERS):
   #   kubectl -n lakeside-mutual create secret generic dt-creds --from-literal=DT_ENV_URL=... --from-literal=DT_API_TOKEN=...
   existingSecret: ""
 

@@ -30,14 +30,14 @@ Install the operator **before** the app. Pods that started earlier are not instr
 
 ## Tokens and scopes
 
-Three kinds of credentials are involved. For a demo you can create a single token with every scope
-below and use it for all three. In shared environments, keep them separate.
+Three kinds of credentials are involved. The operator and data-ingest tokens are classic access tokens (the
+DynaKube secret format). The app token can be a platform token (recommended) or a classic token.
 
 | Token | Where it goes | Scopes |
 |---|---|---|
 | **Operator token** (`apiToken` in Secret `dynatrace/dynakube`) | Dynatrace Operator: downloads OneAgent/ActiveGate, creates ActiveGate tokens, registers the cluster | `Create ActiveGate tokens` (`activeGateTokenManagement.create`), `Read entities` (`entities.read`), `Read settings` (`settings.read`), `Write settings` (`settings.write`), `Access problem and event feed, metrics, and topology` (`DataExport`), `PaaS integration - Installer download` (`InstallerDownload`). Use the **Kubernetes: Dynatrace Operator** token template in *Access tokens*. |
 | **Data ingest token** (`dataIngestToken` in Secret `dynatrace/dynakube`) | Metric/log ingest through the ActiveGate and OneAgent, the operator's `telemetryIngest` collector | `Ingest metrics` (`metrics.ingest`), `Ingest logs` (`logs.ingest`), `Ingest OpenTelemetry traces` (`openTelemetryTrace.ingest`). Template: **Kubernetes: Data Ingest**. |
-| **App token** (`DT_API_TOKEN`, Helm `dynatrace.apiToken`, docs/ARCHITECTURE.md §6.1) | The services: direct OTLP export, feature-flag change events, business events | `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest` |
+| **App token** (`DT_API_TOKEN`, Helm `dynatrace.apiToken`, docs/ARCHITECTURE.md §6.6) | The services: direct OTLP export, feature-flag change events, business events | **Platform token** (`dt0s16…`, recommended, sent as `Bearer`): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. Or a classic token (`dt0c01…`, sent as `Api-Token`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The services detect the type from the prefix. |
 
 How the OTel side fits in:
 

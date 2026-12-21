@@ -72,7 +72,7 @@ they speak plain OTLP.
    * **Destination**: *Dynatrace*. Enter the environment URL (`https://<env-id>.live.dynatrace.com`) and an API
      token with `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`. If your BindPlane version has no
      native Dynatrace destination for all three signals, use the generic *OTLP (HTTP)* destination with endpoint
-     `https://<env-id>.live.dynatrace.com/api/v2/otlp`, header `Authorization: Api-Token <token>`, and
+     `https://<env-id>.live.dynatrace.com/api/v2/otlp`, header `Authorization: Api-Token <token>` (classic) or `Authorization: Bearer <token>` (platform token), and
      delta temporality for metrics.
 3. **Roll out** the configuration to the agent.
 4. **Point the services at it**:
@@ -87,3 +87,5 @@ they speak plain OTLP.
 
 OneAgent is unaffected by collector mode: OneAgent data always goes through its own channel (ActiveGate or
 direct), and W3C trace context still stitches OneAgent and OTel spans together.
+
+**Token type:** the bundled configs send `${DT_AUTH_SCHEME:-Api-Token} ${DT_API_TOKEN}`. For a platform token (`dt0s16…`, scopes `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`) set `DT_AUTH_SCHEME=Bearer` on the collector.

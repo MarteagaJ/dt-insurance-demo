@@ -9,6 +9,18 @@ The Dynatrace API token is never logged.
 const fs = require('fs')
 const logger = require('./lib/logger')
 
+// Classic access tokens (dt0c01...) use "Api-Token", platform tokens (dt0s16...) use "Bearer".
+// DT_API_TOKEN_TYPE=platform|classic overrides the prefix detection.
+function dtAuthHeader(token) {
+  const t = String(token || '').trim()
+  const mode = String(process.env.DT_API_TOKEN_TYPE || 'auto').trim().toLowerCase()
+  if (mode === 'platform') return `Bearer ${t}`
+  if (mode === 'classic') return `Api-Token ${t}`
+  if (/^(bearer|api-token)\s/i.test(t)) return t
+  return t.startsWith('dt0s') ? `Bearer ${t}` : `Api-Token ${t}`
+}
+
+
 const SERVICE_NAME = 'risk-management-server'
 let sdk = null
 
@@ -117,7 +129,7 @@ function resolveTarget() {
       target,
       protocol: 'http/protobuf',
       endpoint: `${trimSlash(process.env.DT_ENV_URL)}/api/v2/otlp`,
-      headers: { Authorization: `Api-Token ${process.env.DT_API_TOKEN}` },
+      headers: { Authorization: dtAuthHeader(process.env.DT_API_TOKEN) },
       temporality: 'delta',
     }
   }

@@ -16,6 +16,22 @@ log() {
 	echo "[entrypoint] $*"
 }
 
+# Dynatrace accepts classic access tokens (dt0c01..., "Api-Token" scheme) and platform tokens
+# (dt0s16..., "Bearer" scheme). DT_API_TOKEN_TYPE=platform|classic overrides the prefix detection.
+dt_auth_header() {
+	case "${DT_API_TOKEN_TYPE:-auto}" in
+		platform) printf 'Bearer %s' "$DT_API_TOKEN" ;;
+		classic) printf 'Api-Token %s' "$DT_API_TOKEN" ;;
+		*)
+			case "$DT_API_TOKEN" in
+				"Bearer "* | "Api-Token "*) printf '%s' "$DT_API_TOKEN" ;;
+				dt0s*) printf 'Bearer %s' "$DT_API_TOKEN" ;;
+				*) printf 'Api-Token %s' "$DT_API_TOKEN" ;;
+			esac
+			;;
+	esac
+}
+
 lower() {
 	printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
 }
@@ -97,7 +113,7 @@ if [ "$(lower "${OTEL_AUTO_INSTRUMENTATION:-false}")" = "true" ]; then
 					else
 						export OTEL_EXPORTER_OTLP_ENDPOINT="${DT_ENV_URL%/}/api/v2/otlp"
 						export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
-						export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Api-Token ${DT_API_TOKEN}"
+						export OTEL_EXPORTER_OTLP_HEADERS="Authorization=$(dt_auth_header)"
 						export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE="delta"
 					fi
 					;;

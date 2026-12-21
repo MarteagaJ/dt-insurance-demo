@@ -57,7 +57,7 @@ the service's own `fraud.score.model` span), and a WARN line is logged.
   exporter reads the standard `OTEL_EXPORTER_OTLP_*` variables untouched. Otherwise `OTEL_EXPORT_TARGET` = `auto` (default) |
   `dynatrace` | `collector` | `none`:
   * `dynatrace`: `{DT_ENV_URL}/api/v2/otlp/v1/{metrics,traces}`, `OtlpExportProtocol.HttpProtobuf`,
-    header `Authorization=Api-Token …`, `MetricReaderOptions.TemporalityPreference = Delta`.
+    header `Authorization=Bearer …` (platform token) or `Api-Token …` (classic), `MetricReaderOptions.TemporalityPreference = Delta`.
   * `collector`: `OTEL_COLLECTOR_ENDPOINT`, `OTEL_COLLECTOR_PROTOCOL` (`http/protobuf` or `grpc`), `OTEL_COLLECTOR_HEADERS`,
     delta temporality unless `OTEL_COLLECTOR_METRICS_TEMPORALITY=cumulative`.
   * `none`: no OpenTelemetry SDK is registered.

@@ -75,7 +75,7 @@ Seeded from `flags.json` (all off by default), per `docs/ARCHITECTURE.md` §5.3:
 ## Dynatrace events
 
 When `DT_ENV_URL` and `DT_API_TOKEN` are set, every flag change (enable, disable, param change, reset, schedule) sends
-`POST {DT_ENV_URL}/api/v2/events/ingest` with `Authorization: Api-Token …` (scope `events.ingest`):
+`POST {DT_ENV_URL}/api/v2/events/ingest` with `Authorization: Bearer …` (platform token) or `Api-Token …` (classic) (scope `events.ingest`):
 
 ```json
 {

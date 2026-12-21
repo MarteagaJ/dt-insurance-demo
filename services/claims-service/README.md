@@ -54,7 +54,7 @@ status `pending` and the reason in `statusReason`.
 
 * **Export target** (`app/telemetry.py`), following §6.2: if `OTEL_EXPORTER_OTLP_ENDPOINT` is set the standard OTel variables are used as they are.
   Otherwise the target is `collector` (`OTEL_COLLECTOR_ENDPOINT`, http/protobuf or grpc), `dynatrace`
-  (`{DT_ENV_URL}/api/v2/otlp`, `Authorization: Api-Token …`, http/protobuf) or `none`. Metrics use delta temporality.
+  (`{DT_ENV_URL}/api/v2/otlp`, `Authorization: Bearer …` (platform token) or `Api-Token …` (classic), http/protobuf) or `none`. Metrics use delta temporality.
   The resolved target and endpoint are logged once at startup. The token is never logged.
 * **Resource**: `service.name=claims-service`, `service.version`, `service.namespace=lakeside-mutual`,
   `deployment.environment`, the Dynatrace enrichment files under `/var/lib/dynatrace/enrichment/`, and `OTEL_RESOURCE_ATTRIBUTES`.

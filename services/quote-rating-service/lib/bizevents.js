@@ -8,6 +8,7 @@
 const crypto = require('node:crypto');
 const api = require('@opentelemetry/api');
 const log = require('./logger');
+const { dtAuthHeader } = require('./otel-config');
 
 const FLUSH_INTERVAL_MS = 2000;
 const MAX_BATCH = 50;
@@ -72,7 +73,7 @@ class BizEventSender {
         method: 'POST',
         headers: {
           'content-type': 'application/cloudevents-batch+json',
-          authorization: `Api-Token ${this.token}`,
+          authorization: dtAuthHeader(this.token),
         },
         body: JSON.stringify(batch),
         signal: AbortSignal.timeout(TIMEOUT_MS),

@@ -41,7 +41,7 @@ component propagates W3C `traceparent`.
 | Variable | Used by | Notes |
 |---|---|---|
 | `DT_ENV_URL` | OTel export, events, bizevents | `https://<env-id>.live.dynatrace.com`. Managed: `https://<host>/e/<env-id>`. Use the classic `live` URL, not `apps`, with no trailing slash |
-| `DT_API_TOKEN` | OTel export, events, bizevents | Scopes: `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest` |
+| `DT_API_TOKEN` | OTel export, events, bizevents | **Platform token** (`dt0s16…`, recommended): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. **Classic token** (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The services pick `Bearer` or `Api-Token` from the prefix (override with `DT_API_TOKEN_TYPE=platform\|classic`) |
 | `OTEL_EXPORT_TARGET` | OTel | `auto` (default), `dynatrace`, `collector`, `none` |
 | `OTEL_COLLECTOR_ENDPOINT` | OTel | e.g. `http://bindplane-agent:4318` or `http://otel-collector:4317` |
 | `OTEL_COLLECTOR_PROTOCOL` | OTel | `http/protobuf` (default) or `grpc` |
@@ -56,7 +56,7 @@ How OTel export is resolved (implemented identically in Python, Go, .NET, Node a
 ```
 OTEL_EXPORTER_OTLP_ENDPOINT set?  → use standard OTel env vars untouched (escape hatch)
 OTEL_EXPORT_TARGET=auto           → collector if OTEL_COLLECTOR_ENDPOINT, else dynatrace if DT_ENV_URL+DT_API_TOKEN, else none
-dynatrace                         → {DT_ENV_URL}/api/v2/otlp, http/protobuf, "Authorization: Api-Token …", delta temporality
+dynatrace                         → {DT_ENV_URL}/api/v2/otlp, http/protobuf, "Authorization: Bearer …" (platform token) or "Api-Token …" (classic), delta temporality
 collector                         → OTEL_COLLECTOR_ENDPOINT, OTEL_COLLECTOR_PROTOCOL, OTEL_COLLECTOR_HEADERS, delta temporality
 none                              → no exporters, logged once at startup
 ```

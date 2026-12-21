@@ -58,7 +58,7 @@ class BizEventSender:
                     self.url,
                     json=batch,
                     headers={
-                        "Authorization": "Api-Token " + config.DT_API_TOKEN,
+                        "Authorization": config.dt_auth_header(config.DT_API_TOKEN),
                         "Content-Type": "application/cloudevent-batch+json",
                     },
                 )

@@ -163,7 +163,7 @@ def resolve_export_config(env: Optional[Dict[str, str]] = None) -> ExportConfig:
             target="dynatrace",
             endpoint=dt_url + "/api/v2/otlp",
             protocol="http/protobuf",
-            headers={"Authorization": "Api-Token " + dt_token},
+            headers={"Authorization": config.dt_auth_header(dt_token)},
             delta=True,
         )
     if target == "collector":

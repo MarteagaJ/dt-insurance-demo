@@ -95,7 +95,7 @@ func (s *Sender) Send(ctx context.Context, eventType string, data map[string]any
 			return
 		}
 		req.Header.Set("Content-Type", "application/cloudevent-batch+json")
-		req.Header.Set("Authorization", "Api-Token "+s.token)
+		req.Header.Set("Authorization", dtAuthHeader(s.token))
 		resp, err := s.client.Do(req)
 		if err != nil {
 			s.logger.Warn("business event send failed", "event.type", eventType, "error", err.Error())
@@ -118,4 +118,25 @@ func newUUID() string {
 	b[8] = (b[8] & 0x3f) | 0x80 // variant 10
 	h := hex.EncodeToString(b[:])
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
+}
+
+// dtAuthHeader returns the Authorization value for a Dynatrace token: classic access tokens (dt0c01...)
+// use the "Api-Token" scheme, platform tokens (dt0s16...) use "Bearer". DT_API_TOKEN_TYPE=platform|classic
+// overrides the prefix detection; a value that already carries a scheme is used as is.
+func dtAuthHeader(token string) string {
+	t := strings.TrimSpace(token)
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("DT_API_TOKEN_TYPE"))) {
+	case "platform":
+		return "Bearer " + t
+	case "classic":
+		return "Api-Token " + t
+	}
+	lt := strings.ToLower(t)
+	if strings.HasPrefix(lt, "bearer ") || strings.HasPrefix(lt, "api-token ") {
+		return t
+	}
+	if strings.HasPrefix(t, "dt0s") {
+		return "Bearer " + t
+	}
+	return "Api-Token " + t
 }

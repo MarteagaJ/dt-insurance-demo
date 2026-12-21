@@ -59,7 +59,7 @@ Code lives in `internal/telemetry` (duplicated in payment-gateway-mock, so each 
 * **Export target** (ARCHITECTURE.md §6.2): `OTEL_EXPORTER_OTLP_ENDPOINT` set → standard OTel variables untouched
   (protocol from `OTEL_EXPORTER_OTLP_PROTOCOL`, temporality from `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`).
   Otherwise `OTEL_EXPORT_TARGET` = `auto` (default) | `dynatrace` | `collector` | `none`:
-  * `dynatrace`: `{DT_ENV_URL}/api/v2/otlp/v1/{traces,metrics,logs}`, `http/protobuf`, `Authorization: Api-Token …`, delta temporality.
+  * `dynatrace`: `{DT_ENV_URL}/api/v2/otlp/v1/{traces,metrics,logs}`, `http/protobuf`, `Authorization: Bearer …` (platform token) or `Api-Token …` (classic), delta temporality.
   * `collector`: `OTEL_COLLECTOR_ENDPOINT` with `OTEL_COLLECTOR_PROTOCOL` (`http/protobuf` or `grpc`), `OTEL_COLLECTOR_HEADERS`,
     delta temporality unless `OTEL_COLLECTOR_METRICS_TEMPORALITY=cumulative`.
   * `none`: no exporters (no-op providers). Logs still go to stdout.

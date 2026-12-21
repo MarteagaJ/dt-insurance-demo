@@ -282,6 +282,12 @@ spec:
                   name: {{ include "lakeside.dynatraceSecretName" $root }}
                   key: DT_API_TOKEN
                   optional: true
+            - name: DT_API_TOKEN_TYPE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "lakeside.dynatraceSecretName" $root }}
+                  key: DT_API_TOKEN_TYPE
+                  optional: true
             - name: OTEL_COLLECTOR_HEADERS
               valueFrom:
                 secretKeyRef:

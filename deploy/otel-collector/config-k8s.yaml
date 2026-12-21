@@ -61,7 +61,7 @@ exporters:
   otlp_http:
     endpoint: ${env:DT_ENV_URL}/api/v2/otlp
     headers:
-      Authorization: "Api-Token ${env:DT_API_TOKEN}"
+      Authorization: "${env:DT_AUTH_SCHEME:-Api-Token} ${env:DT_API_TOKEN}"   # DT_AUTH_SCHEME=Bearer for a platform token (dt0s16...)
 
 service:
   extensions: [health_check]

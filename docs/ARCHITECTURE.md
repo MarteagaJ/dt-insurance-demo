@@ -176,19 +176,20 @@ All flags are off by default.
 | Variable | Example | Meaning |
 |---|---|---|
 | `DT_ENV_URL` | `https://abc12345.live.dynatrace.com` | Dynatrace environment URL (SaaS; for Managed use `https://{domain}/e/{env-id}`). No trailing slash. Use the classic `live` URL, not `apps`. |
-| `DT_API_TOKEN` | `dt0c01.…` | API token with scopes `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest` |
+| `DT_API_TOKEN` | `dt0s16.…` or `dt0c01.…` | **Platform token** (`dt0s16…`, sent as `Authorization: Bearer`) with `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`; or a **classic access token** (`dt0c01…`, sent as `Authorization: Api-Token`) with `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The scheme is detected from the prefix |
 | `OTEL_EXPORT_TARGET` | `auto` (default) \| `dynatrace` \| `collector` \| `none` | Where OTel data goes |
 | `OTEL_COLLECTOR_ENDPOINT` | `http://bindplane-agent:4318` or `http://otel-collector:4317` | Base OTLP endpoint of an intermediary collector (BindPlane, Dynatrace OTel Collector, any OTLP collector) |
 | `OTEL_COLLECTOR_PROTOCOL` | `http/protobuf` (default) \| `grpc` | Protocol to the collector |
 | `OTEL_COLLECTOR_HEADERS` | `x-bindplane-key=abc` | Optional extra headers, W3C `key=value,key2=value2` |
 | `OTEL_AUTO_INSTRUMENTATION` | `false` (default) | Java/Node/.NET: load OTel auto-instrumentation (an "OTel-only" mode for environments without OneAgent) |
+| `DT_API_TOKEN_TYPE` | `auto` (default) \| `platform` \| `classic` | Overrides the token-prefix detection for the Authorization scheme |
 | `BIZEVENTS_ENABLED` | `true` | Send business events directly to `{DT_ENV_URL}/api/v2/bizevents/ingest` |
 
 ### 6.2 Resolution rules (identical in every language)
 
 1. If `OTEL_EXPORTER_OTLP_ENDPOINT` is already set, respect the standard OTel variables untouched (escape hatch).
 2. Otherwise resolve `target`: if `OTEL_EXPORT_TARGET=auto` (or unset), use `collector` when `OTEL_COLLECTOR_ENDPOINT` is set, else `dynatrace` when `DT_ENV_URL` **and** `DT_API_TOKEN` are set, else `none`.
-3. `dynatrace`: endpoint `{DT_ENV_URL}/api/v2/otlp`, protocol `http/protobuf`, header `Authorization=Api-Token {DT_API_TOKEN}`,
+3. `dynatrace`: endpoint `{DT_ENV_URL}/api/v2/otlp`, protocol `http/protobuf`, header `Authorization=Bearer {DT_API_TOKEN}` for platform tokens (`dt0s…`) or `Authorization=Api-Token {DT_API_TOKEN}` for classic tokens (see §6.6),
    signal paths `/v1/traces`, `/v1/metrics`, `/v1/logs`, metrics temporality **delta** (Dynatrace requires delta).
 4. `collector`: endpoint `OTEL_COLLECTOR_ENDPOINT`, protocol `OTEL_COLLECTOR_PROTOCOL`, headers `OTEL_COLLECTOR_HEADERS`, metrics temporality delta
    (`OTEL_COLLECTOR_METRICS_TEMPORALITY=cumulative` overrides when the collector converts).
@@ -228,3 +229,23 @@ For the Java policy flows the monitoring guide documents OneAgent business-event
 `ghcr.io/marteagaj/dt-insurance-demo/<service-name>:<tag>` (built by `.github/workflows/build-images.yml`). The `latest` tag tracks `main`.
 Every Dockerfile builds from its own service directory as the build context, uses multi-stage builds and runs as a non-root user where practical.
 Go binaries are built with `CGO_ENABLED=1` (dynamically linked) so OneAgent can also instrument them.
+
+### 6.6 Token types (every service and the Java entrypoint implement the same rule)
+
+Dynatrace accepts two token types on the same `{DT_ENV_URL}` (`*.live.dynatrace.com`) endpoints. Only the
+Authorization scheme and the scope names differ:
+
+| | Platform token (recommended) | Classic access token |
+|---|---|---|
+| Prefix | `dt0s16.` | `dt0c01.` |
+| Header | `Authorization: Bearer <token>` | `Authorization: Api-Token <token>` |
+| OTLP traces / metrics / logs | `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest` | `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest` |
+| Flag-change events (`/api/v2/events/ingest`) | `openpipeline:events.davis:ingest` | `events.ingest` |
+| Business events (`/api/v2/bizevents/ingest`) | `openpipeline:bizevents:ingest` | `bizevents.ingest` |
+
+Rule: `DT_API_TOKEN_TYPE=platform` → `Bearer`, `classic` → `Api-Token`; otherwise a value that already starts
+with `Bearer ` or `Api-Token ` is used as is, a `dt0s…` token gets `Bearer`, and anything else gets `Api-Token`.
+A platform token only grants what its owner's IAM policies allow, so the token owner needs the matching
+OpenPipeline ingest permissions. The Dynatrace OTel Collector configs read `DT_AUTH_SCHEME` (`Api-Token`
+by default; set `Bearer` for a platform token). The Dynatrace Operator's own tokens are separate; see
+deploy/dynatrace/README.md.

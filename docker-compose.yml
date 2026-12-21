@@ -40,6 +40,7 @@ x-common-env: &common-env
   <<: *meta-env
   DT_ENV_URL: ${DT_ENV_URL:-}
   DT_API_TOKEN: ${DT_API_TOKEN:-}
+  DT_API_TOKEN_TYPE: ${DT_API_TOKEN_TYPE:-}   # empty = detect from prefix (dt0s16 -> Bearer, dt0c01 -> Api-Token)
   OTEL_EXPORT_TARGET: ${OTEL_EXPORT_TARGET:-auto}
   OTEL_COLLECTOR_ENDPOINT: ${OTEL_COLLECTOR_ENDPOINT:-}
   OTEL_COLLECTOR_PROTOCOL: ${OTEL_COLLECTOR_PROTOCOL:-http/protobuf}
@@ -511,6 +512,7 @@ services:
       DT_TAGS: dt-insurance-demo-service=otel-collector
       DT_ENV_URL: ${DT_ENV_URL:-}
       DT_API_TOKEN: ${DT_API_TOKEN:-}
+      DT_AUTH_SCHEME: ${DT_AUTH_SCHEME:-Api-Token}   # Bearer for a platform token (dt0s16...)
     volumes:
       - ./deploy/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
     # The image is FROM scratch (no shell), so there is no container healthcheck;
