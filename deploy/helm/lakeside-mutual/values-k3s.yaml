@@ -40,6 +40,8 @@ policyManagementBackend:
 
 browserTraffic:
   concurrency: 2
+  # Headless Chromium peaks around 1 GiB per busy session (the portal journey), so two workers need
+  # more than 1.5 GiB; at 1.5 GiB the pod was OOMKilled every few minutes.
   resources:
-    requests: {cpu: 300m, memory: 768Mi}
-    limits: {cpu: "1500m", memory: 1536Mi}
+    requests: {cpu: 300m, memory: 1Gi}
+    limits: {cpu: "1500m", memory: 2560Mi}

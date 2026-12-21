@@ -49,3 +49,7 @@ loadGenerator:
 
 browserTraffic:
   concurrency: 3
+  # ~1 GiB per busy Chromium session: size the limit for three workers.
+  resources:
+    requests: {cpu: 500m, memory: 1536Mi}
+    limits: {cpu: "2", memory: 3584Mi}

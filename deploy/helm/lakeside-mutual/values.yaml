@@ -350,5 +350,5 @@ browserTraffic:
   shmSize: 1Gi               # /dev/shm for Chromium
   resources:
     requests: {cpu: 500m, memory: 1Gi}
-    limits: {cpu: "2", memory: 2Gi}
+    limits: {cpu: "2", memory: 2560Mi}   # ~1 GiB per busy Chromium session (2 workers)
   extraEnv: {}
