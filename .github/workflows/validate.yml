@@ -30,6 +30,10 @@ jobs:
               --set dynatrace.envUrl=https://abc12345.live.dynatrace.com --set dynatrace.apiToken=dummy \
               > "/tmp/rendered-${values}"
             kubeconform -strict -summary -ignore-missing-schemas "/tmp/rendered-${values}"
+            # Every secretKeyRef must point at a Secret the chart renders (dynatrace.existingSecret aside).
+            for s in $(grep -A1 'secretKeyRef:' "/tmp/rendered-${values}" | awk '/name:/ {print $2}' | sort -u); do
+              grep -qE "^  name: ${s}$" "/tmp/rendered-${values}" || { echo "::error::Secret ${s} is referenced but not rendered"; exit 1; }
+            done
             echo "::endgroup::"
           done
       - name: Validate Dynatrace and collector manifests

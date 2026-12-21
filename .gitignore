@@ -3,6 +3,8 @@
 *.env.local
 deploy/**/secrets*.yaml
 !deploy/**/secrets.example.yaml
+# Helm templates hold only template references, never secret values.
+!deploy/helm/**/templates/secrets.yaml
 .claude/settings.local.json
 .claude/worktrees/
 .claude/scratch/
