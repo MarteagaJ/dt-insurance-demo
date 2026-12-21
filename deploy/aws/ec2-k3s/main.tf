@@ -15,15 +15,28 @@ terraform {
 provider "aws" {
   region = var.aws_region
   default_tags {
-    tags = merge({
-      project    = "dt-insurance-demo"
-      app        = "lakeside-mutual"
-      managed-by = "terraform"
-    }, var.tags)
+    tags = local.common_tags
   }
 }
 
 locals {
+  # Dynatrace cloud tagging policy: dt_owner_email is mandatory on EC2, EBS, S3, RDS, EKS/ECS and AI
+  # services; dt_owner_team is the fallback owner; dt_purpose is required only for AI services.
+  policy_tags = merge(
+    {
+      dt_owner_email   = var.owner_email
+      ShouldBeReserved = var.should_be_reserved ? "TRUE" : "FALSE"
+    },
+    var.owner_team != "" ? { dt_owner_team = var.owner_team } : {},
+    var.owner_capability != "" ? { dt_owner_capability = var.owner_capability } : {},
+    var.purpose != "" ? { dt_purpose = var.purpose } : {},
+  )
+  common_tags = merge({
+    project    = "dt-insurance-demo"
+    app        = "lakeside-mutual"
+    managed-by = "terraform"
+  }, local.policy_tags, var.tags)
+
   ssm_prefix = "/${var.name}"
   # Graviton families (m7g, t4g, c7g, ...) need arm64 AMIs and arm64 images.
   arch = can(regex("^[a-z]+[0-9]+[a-z]*g[a-z]*\\.", var.instance_type)) ? "arm64" : "amd64"
@@ -216,6 +229,19 @@ resource "aws_iam_instance_profile" "this" {
   role = aws_iam_role.this.name
 }
 
+# ----------------------------------------------------------------------------- SSH key
+# Either import a local public key (ssh_public_key_path) or reuse an existing key pair (key_name).
+# SSM Session Manager works either way.
+resource "aws_key_pair" "this" {
+  count      = var.ssh_public_key_path != "" ? 1 : 0
+  key_name   = "${var.name}-key"
+  public_key = trimspace(file(pathexpand(var.ssh_public_key_path)))
+}
+
+locals {
+  key_name = var.ssh_public_key_path != "" ? aws_key_pair.this[0].key_name : var.key_name
+}
+
 # ----------------------------------------------------------------------------- instance
 data "aws_ami" "ubuntu" {
   most_recent = true
@@ -236,7 +262,7 @@ resource "aws_instance" "this" {
   instance_type               = var.instance_type
   subnet_id                   = local.subnet_id
   vpc_security_group_ids      = [aws_security_group.this.id]
-  key_name                    = var.key_name
+  key_name                    = local.key_name
   iam_instance_profile        = aws_iam_instance_profile.this.name
   associate_public_ip_address = true
 
@@ -245,6 +271,8 @@ resource "aws_instance" "this" {
     volume_type           = "gp3"
     encrypted             = true
     delete_on_termination = true
+    # Provider default_tags do not reach the root volume, and EBS is in the mandatory tagging scope.
+    tags = merge(local.common_tags, { Name = "${var.name}-root" })
   }
 
   metadata_options {

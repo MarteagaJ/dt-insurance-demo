@@ -7,12 +7,15 @@
 # Recommended:
 #   DT_INGEST_TOKEN     data ingest token
 #   DT_API_TOKEN        app token (OTel / events / bizevents)
+#   DT_OWNER_EMAIL      tag dt_owner_email (Dynatrace tagging policy): your @dynatrace.com address
 # Optional:
 #   CLUSTER_NAME (lakeside-mutual-demo)  AWS_REGION (us-east-1)  NAMESPACE (lakeside-mutual)
 #   RELEASE (lakeside)  IMAGE_TAG (latest)  DYNAKUBE_MODE (cloudnative|appmonitoring|none)
 #   ALLOWED_CIDRS       comma-separated CIDRs allowed to reach the gateway LB (default: open)
 #   HELM_EXTRA_ARGS     extra args for helm upgrade, e.g. "--set browserTraffic.enabled=false"
 #   SKIP_CLUSTER=true   reuse the current kubectl context (any existing EKS cluster)
+#   DT_OWNER_TEAM       tag dt_owner_team: R&D Dynamic Security Group (rd-sg-...), fallback owner
+#   SHOULD_BE_RESERVED  tag ShouldBeReserved: TRUE if the cluster runs longer than 3 months (default FALSE)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,6 +31,9 @@ DYNAKUBE_MODE="${DYNAKUBE_MODE:-cloudnative}"
 ALLOWED_CIDRS="${ALLOWED_CIDRS:-}"
 HELM_EXTRA_ARGS="${HELM_EXTRA_ARGS:-}"
 SKIP_CLUSTER="${SKIP_CLUSTER:-false}"
+DT_OWNER_EMAIL="${DT_OWNER_EMAIL:-}"
+DT_OWNER_TEAM="${DT_OWNER_TEAM:-}"
+SHOULD_BE_RESERVED="$(printf '%s' "${SHOULD_BE_RESERVED:-FALSE}" | tr '[:lower:]' '[:upper:]')"
 
 log()  { printf '\033[1;32m[eks]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[eks] WARN:\033[0m %s\n' "$*" >&2; }
@@ -41,6 +47,13 @@ if [[ "$DYNAKUBE_MODE" != "none" && -z "${DT_OPERATOR_TOKEN:-}" ]]; then
   die "DT_OPERATOR_TOKEN is not set (or use DYNAKUBE_MODE=none for OTel-only)."
 fi
 aws sts get-caller-identity --query Arn --output text >/dev/null || die "AWS credentials are not configured."
+[[ "$DT_OWNER_EMAIL" =~ ^[^@[:space:]]+@dynatrace\.com$ ]] \
+  || die "Set DT_OWNER_EMAIL to your @dynatrace.com address (mandatory tag dt_owner_email)."
+[[ -z "$DT_OWNER_TEAM" || "$DT_OWNER_TEAM" == rd-sg-* ]] \
+  || die "DT_OWNER_TEAM must be an R&D Dynamic Security Group name (rd-sg-...)."
+[[ "$SHOULD_BE_RESERVED" == TRUE || "$SHOULD_BE_RESERVED" == FALSE ]] \
+  || die "SHOULD_BE_RESERVED must be TRUE or FALSE."
+
 log "AWS identity: $(aws sts get-caller-identity --query Arn --output text)"
 
 # 1. Cluster ------------------------------------------------------------------
@@ -53,15 +66,27 @@ if [[ "$SKIP_CLUSTER" != "true" ]]; then
     trap 'rm -f "$tmp_cfg"' EXIT
     sed -e "s/^  name: lakeside-mutual-demo$/  name: ${CLUSTER_NAME}/" \
         -e "s/^  region: us-east-1$/  region: ${AWS_REGION}/" \
-        "$SCRIPT_DIR/cluster.yaml" > "$tmp_cfg"
+        -e "s/REPLACE_SHOULD_BE_RESERVED/${SHOULD_BE_RESERVED}/" \
+        "$SCRIPT_DIR/cluster.yaml" \
+      | awk -v email="$DT_OWNER_EMAIL" -v team="$DT_OWNER_TEAM" '
+          /dt_owner_email: REPLACE_OWNER_EMAIL$/ {
+            indent = $0; sub(/dt_owner_email:.*/, "", indent)
+            print indent "dt_owner_email: " email
+            if (team != "") print indent "dt_owner_team: " team
+            next
+          }
+          { print }' > "$tmp_cfg"
     eksctl create cluster -f "$tmp_cfg"
   fi
   aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$AWS_REGION" >/dev/null
 fi
 log "kubectl context: $(kubectl config current-context)"
 
-# gp3 StorageClass for the postgres PVC (EBS CSI driver add-on).
-kubectl apply -f - >/dev/null <<'YAML'
+# gp3 StorageClass for the postgres PVC (EBS CSI driver add-on). The volumes it creates carry the
+# tagging-policy tags too.
+team_tag=""
+[[ -n "$DT_OWNER_TEAM" ]] && team_tag="  tagSpecification_4: \"dt_owner_team=${DT_OWNER_TEAM}\""
+kubectl apply -f - >/dev/null <<YAML
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -70,6 +95,10 @@ provisioner: ebs.csi.aws.com
 parameters:
   type: gp3
   encrypted: "true"
+  tagSpecification_1: "dt_owner_email=${DT_OWNER_EMAIL}"
+  tagSpecification_2: "ShouldBeReserved=${SHOULD_BE_RESERVED}"
+  tagSpecification_3: "project=dt-insurance-demo"
+${team_tag}
 volumeBindingMode: WaitForFirstConsumer
 allowVolumeExpansion: true
 reclaimPolicy: Delete

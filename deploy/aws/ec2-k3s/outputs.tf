@@ -39,8 +39,12 @@ output "ssm_session_command" {
 }
 
 output "ssh_command" {
-  description = "SSH command (only if key_name is set)."
-  value       = var.key_name == null ? "n/a (no key pair; use ssm_session_command)" : "ssh ubuntu@${local.public_ip}"
+  description = "SSH command (only if ssh_public_key_path or key_name is set)."
+  value = (
+    local.key_name == null ? "n/a (no key pair; use ssm_session_command)" :
+    var.ssh_public_key_path != "" ? "ssh -i ${trimsuffix(pathexpand(var.ssh_public_key_path), ".pub")} ubuntu@${local.public_ip}" :
+    "ssh ubuntu@${local.public_ip}"
+  )
 }
 
 output "bootstrap_log" {

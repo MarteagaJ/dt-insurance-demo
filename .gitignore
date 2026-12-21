@@ -58,3 +58,7 @@ dynakube-secret*.yaml
 # Local (non-container) runs: scripts/run-local.sh
 .local-logs/
 .local-data/
+
+# Terraform saved plans (contain sensitive values)
+tfplan
+*.tfplan

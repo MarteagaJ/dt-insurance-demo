@@ -7,8 +7,17 @@ instance_type = "m6i.xlarge"
 # Your public IP (curl -s https://checkip.amazonaws.com) as /32, or your office range.
 allowed_cidr = "203.0.113.10/32"
 
-# Optional: existing key pair for SSH; otherwise use SSM Session Manager.
+# SSH (optional; SSM Session Manager always works). Import a local public key:
+#   ssh-keygen -t ed25519 -f ~/.ssh/lakeside-demo -C lakeside-demo
+# ssh_public_key_path = "~/.ssh/lakeside-demo.pub"
+# ...or reuse an existing EC2 key pair:
 # key_name = "my-keypair"
+
+# Dynatrace cloud tagging policy (mandatory on EC2 and EBS).
+owner_email = "first.last@dynatrace.com"
+# owner_team         = "rd-sg-team-..."  # fallback owner if the e-mail becomes invalid
+# owner_capability   = ""
+# should_be_reserved = true               # running longer than 3 months
 
 # create_vpc = true      # if the account has no default VPC
 
@@ -28,6 +37,5 @@ dt_env_url = "https://abc12345.live.dynatrace.com"
 # dt_ingest_token   = ""
 # dt_api_token      = ""
 
-tags = {
-  owner = "your.name"
-}
+# Extra tags for every resource.
+# tags = {}

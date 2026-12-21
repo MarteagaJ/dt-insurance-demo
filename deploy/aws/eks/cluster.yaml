@@ -8,11 +8,15 @@ metadata:
   name: lakeside-mutual-demo
   region: us-east-1
   version: "1.35"
+  # Dynatrace cloud tagging policy (EKS, EC2 and EBS are in scope). deploy.sh fills these in from
+  # DT_OWNER_EMAIL, DT_OWNER_TEAM (optional) and SHOULD_BE_RESERVED.
   tags:
     project: dt-insurance-demo
     app: lakeside-mutual
     purpose: dynatrace-demo
     managed-by: eksctl
+    dt_owner_email: REPLACE_OWNER_EMAIL
+    ShouldBeReserved: "REPLACE_SHOULD_BE_RESERVED"
 
 iam:
   # IRSA for the EBS CSI driver add-on.
@@ -52,9 +56,12 @@ managedNodeGroups:
     propagateASGTags: true
     labels:
       workload: lakeside-mutual
+    # Propagated to the node instances and their EBS volumes.
     tags:
       project: dt-insurance-demo
       k8s.io/cluster-autoscaler/enabled: "true"
+      dt_owner_email: REPLACE_OWNER_EMAIL
+      ShouldBeReserved: "REPLACE_SHOULD_BE_RESERVED"
     iam:
       withAddonPolicies:
         autoScaler: true

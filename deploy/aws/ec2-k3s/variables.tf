@@ -33,9 +33,15 @@ variable "allowed_cidr" {
 }
 
 variable "key_name" {
-  description = "Existing EC2 key pair name for SSH. Leave null to use SSM Session Manager only."
+  description = "Existing EC2 key pair name for SSH. Ignored when ssh_public_key_path is set. Leave both unset to use SSM Session Manager only."
   type        = string
   default     = null
+}
+
+variable "ssh_public_key_path" {
+  description = "Path to a local SSH public key (e.g. ~/.ssh/lakeside-demo.pub) to import as a new EC2 key pair for SSH as ubuntu@<ip>."
+  type        = string
+  default     = ""
 }
 
 variable "create_vpc" {
@@ -121,6 +127,46 @@ variable "helm_extra_args" {
   description = "Extra arguments for helm upgrade --install, e.g. \"--set browserTraffic.concurrency=1\"."
   type        = string
   default     = ""
+}
+
+# ----------------------------------------------------------------------------- Dynatrace tagging policy
+variable "owner_email" {
+  description = "Mandatory tag dt_owner_email: an active Dynatrace employee address ending in @dynatrace.com. Cleanup jobs stop or terminate resources whose owner is invalid."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@dynatrace\\.com$", var.owner_email))
+    error_message = "owner_email must be a Dynatrace address ending in @dynatrace.com."
+  }
+}
+
+variable "owner_team" {
+  description = "Optional tag dt_owner_team: Entra ID R&D Dynamic Security Group name (e.g. rd-sg-team-finops-cloud-engineering), used if dt_owner_email is invalid."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.owner_team == "" || can(regex("^rd-sg-", var.owner_team))
+    error_message = "owner_team must follow the R&D Dynamic Security Group naming convention (rd-sg-...)."
+  }
+}
+
+variable "owner_capability" {
+  description = "Optional tag dt_owner_capability: capability name."
+  type        = string
+  default     = ""
+}
+
+variable "purpose" {
+  description = "Optional tag dt_purpose (mandatory only for AI services such as Bedrock or SageMaker, which this stack does not use)."
+  type        = string
+  default     = ""
+}
+
+variable "should_be_reserved" {
+  description = "Tag ShouldBeReserved: set true if the instance will run for more than 3 months so FinOps can reserve capacity."
+  type        = bool
+  default     = false
 }
 
 variable "tags" {

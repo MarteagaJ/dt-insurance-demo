@@ -26,12 +26,20 @@ export DT_ENV_URL=https://abc12345.live.dynatrace.com
 export DT_OPERATOR_TOKEN=dt0c01....
 export DT_INGEST_TOKEN=dt0c01....
 export DT_API_TOKEN=dt0c01....
+export DT_OWNER_EMAIL=first.last@dynatrace.com   # mandatory tag dt_owner_email (Dynatrace tagging policy)
 # optional
+export DT_OWNER_TEAM=rd-sg-team-...           # fallback owner tag dt_owner_team
+export SHOULD_BE_RESERVED=TRUE                # tag ShouldBeReserved, if it runs longer than 3 months
 export AWS_REGION=us-east-1 CLUSTER_NAME=lakeside-mutual-demo IMAGE_TAG=latest
 export ALLOWED_CIDRS=203.0.113.0/24        # restrict the NLB (comma-separated); default is open
 
 ./deploy/aws/eks/deploy.sh
 ```
+
+The tagging-policy tags go on the cluster's CloudFormation stacks (and so the EKS cluster and VPC), the node
+group (propagated to the node instances and their EBS volumes) and the `gp3` StorageClass, so the Postgres
+volume is tagged too. EKS, EC2 and EBS are in the mandatory scope. If the owner leaves or is renamed, retag
+these resources, or cleanup jobs stop or terminate them.
 
 Takes 20-30 minutes, most of it cluster creation. The script is idempotent: re-run it to upgrade
 the release (for example with a new `IMAGE_TAG`). `SKIP_CLUSTER=true` deploys onto whatever cluster the

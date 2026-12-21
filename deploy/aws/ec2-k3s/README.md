@@ -20,14 +20,16 @@ terraform apply
 * Dynatrace tokens (scopes: [deploy/dynatrace/README.md](../../dynatrace/README.md))
 * The repo branch you deploy must be pushed to `repo_url` (the instance clones it), and the GHCR images
   must be public or reachable (see [deploy/README.md](../README.md#images))
-* Optional: an EC2 key pair for SSH. Without one, use SSM Session Manager
-  (`aws ssm start-session`, needs the Session Manager plugin for the AWS CLI)
+* Your `@dynatrace.com` address for the mandatory `dt_owner_email` tag (see [Tagging](#tagging))
+* Optional: an SSH key. Set `ssh_public_key_path` (e.g. `~/.ssh/lakeside-demo.pub`, created with
+  `ssh-keygen -t ed25519 -f ~/.ssh/lakeside-demo`) to import it as a new key pair, or `key_name` to reuse an
+  existing one. SSM Session Manager works either way (`aws ssm start-session`, needs the Session Manager plugin)
 
 ## Deploy
 
 ```bash
 cd deploy/aws/ec2-k3s
-cp terraform.tfvars.example terraform.tfvars        # set allowed_cidr, dt_env_url, ...
+cp terraform.tfvars.example terraform.tfvars        # set allowed_cidr, dt_env_url, owner_email, ...
 export TF_VAR_dt_operator_token=dt0c01....
 export TF_VAR_dt_ingest_token=dt0c01....
 export TF_VAR_dt_api_token=dt0c01....
@@ -36,7 +38,7 @@ terraform apply
 ```
 
 `terraform apply` returns in about a minute; the instance then needs 5-15 minutes to install everything.
-Follow it with the `ssm_session_command` output and `sudo tail -f /var/log/lakeside-bootstrap.log`.
+Follow it with the `ssh_command` (or `ssm_session_command`) output and `sudo tail -f /var/log/lakeside-bootstrap.log`.
 
 Outputs: `portal_url` (port 80), `agents_url` (8081), `underwriters_url` (8082), `control_panel_url` (8083),
 `locust_url` (8089), `ssm_session_command`, `ssh_command`.
@@ -93,6 +95,21 @@ terraform destroy
 
 Removes the instance, EIP, security group, IAM role and the SSM parameters. Then delete the host in
 Dynatrace if you don't want it to linger (it disappears from views after 72 hours anyway).
+
+## Tagging
+
+Every resource carries the Dynatrace cloud tagging policy tags through the provider's `default_tags`; the root
+EBS volume gets them explicitly, since default tags do not reach it. EC2 and EBS are in the mandatory scope.
+
+| Tag | Variable | Notes |
+|---|---|---|
+| `dt_owner_email` | `owner_email` (required) | Active `@dynatrace.com` address. Retag if the owner leaves or is renamed, or cleanup jobs stop or terminate the instance. |
+| `dt_owner_team` | `owner_team` | Optional fallback owner: R&D Dynamic Security Group (`rd-sg-...`). |
+| `dt_owner_capability` | `owner_capability` | Optional. |
+| `ShouldBeReserved` | `should_be_reserved` | `TRUE` if it will run longer than 3 months, so FinOps can reserve capacity. |
+| `dt_purpose` | `purpose` | Only mandatory for AI services; this stack uses none. |
+
+Changing a tag value is an in-place update (`terraform apply`), not a replacement.
 
 ## Security notes
 
