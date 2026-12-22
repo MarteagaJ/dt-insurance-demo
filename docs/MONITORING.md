@@ -191,15 +191,18 @@ Set `DT_ENV_URL` and `DT_API_TOKEN` (or `OTEL_COLLECTOR_ENDPOINT`) and it works.
 ### 4.8 Frontends and web-gateway (nginx): Real User Monitoring
 
 - **With OneAgent (Operator or host):** the nginx module traces the gateway and frontend containers and **auto-injects the RUM JavaScript**
-  into HTML. Leave `DT_RUM_SNIPPET` empty. In Dynatrace, create application detection rules so the three consoles become separate frontends:
+  into HTML. Leave `DT_RUM_SNIPPET` empty. Split the RUM data into one frontend per app with
+  [deploy/dynatrace/rum](../deploy/dynatrace/rum/README.md) (`configure_rum.py`, applied with dtctl):
 
-  | Frontend | Rule (host/port) |
-  |---|---|
-  | Lakeside Customer Portal | gateway port 8000 (k8s LB port 80) |
-  | Lakeside Agent Console | gateway port 8001 (k8s LB 8081) |
-  | Lakeside Underwriting | gateway port 8002 (k8s LB 8082) |
+  | Frontend | Frontend name | Routed by (k8s port / compose port) |
+  |---|---|---|
+  | Lakeside Mutual - Customer Portal | `lakeside-mutual-customer-portal` | domain of the gateway host (80 / 8000) |
+  | Lakeside Mutual - Agent Console | `lakeside-mutual-agent-console` | URL contains `host:8081` / `:8001` |
+  | Lakeside Mutual - Underwriting Console | `lakeside-mutual-underwriting` | URL contains `host:8082` / `:8002` |
+  | Lakeside Mutual - Problem Control Panel | `lakeside-mutual-control-panel` (RUM off) | URL contains `host:8083` / `:8003` |
 
-  Exclude the flag control panel (8003 / 8083) from RUM.
+  The port rules sit above the portal's domain rule because domain rules ignore the port. The control panel has RUM
+  disabled, so demo operator clicks stay out of the app's data.
 - **Without OneAgent (agentless RUM):** create an agentless web application in Dynatrace, copy its `<script …>` tag into `DT_RUM_SNIPPET`
   (compose) or `gateway.rumSnippet` (Helm), and the gateway injects it after `<head>` using `sub_filter`.
 - **What you get:** user sessions from the Playwright browsers (`browser-traffic`) around the clock on the portal, agent console and underwriter console, user actions for login, quote, claim and payment,
