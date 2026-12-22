@@ -1,0 +1,55 @@
+{
+  "_comment": [
+    "Lakeside Mutual RUM frontends and application detection rules, applied by configure_rum.py.",
+    "Frontends are listed in rule order: Dynatrace evaluates detection rules top-down, and a DOMAIN rule ignores",
+    "the port, so the port-specific consoles must come before the customer portal's domain rule.",
+    "lbPort = web-gateway Service / public port (k8s, EC2+k3s); containerPort = port inside compose / the pod.",
+    "Public hosts (Elastic IP, load balancer DNS name, ...) are passed with --host; internalHost is the in-cluster",
+    "name the Playwright browser traffic uses."
+  ],
+  "rulePrefix": "[lakeside-mutual]",
+  "internalHost": "web-gateway",
+  "frontends": [
+    {
+      "key": "control-panel",
+      "frontendName": "lakeside-mutual-control-panel",
+      "displayName": "Lakeside Mutual - Problem Control Panel",
+      "type": "WEB_AUTO_INJECTED",
+      "enableRum": false,
+      "lbPort": 8083,
+      "containerPort": 8003,
+      "why": "Admin UI for the problem flags: kept out of the app's RUM data (RUM disabled) so demo clicks do not skew Web Vitals or errors."
+    },
+    {
+      "key": "agent-console",
+      "frontendName": "lakeside-mutual-agent-console",
+      "displayName": "Lakeside Mutual - Agent Console",
+      "type": "WEB_AUTO_INJECTED",
+      "enableRum": true,
+      "lbPort": 8081,
+      "containerPort": 8001,
+      "why": "Call-center console (customer-management-frontend)."
+    },
+    {
+      "key": "underwriting",
+      "frontendName": "lakeside-mutual-underwriting",
+      "displayName": "Lakeside Mutual - Underwriting Console",
+      "type": "WEB_AUTO_INJECTED",
+      "enableRum": true,
+      "lbPort": 8082,
+      "containerPort": 8002,
+      "why": "Underwriter console (policy-management-frontend)."
+    },
+    {
+      "key": "customer-portal",
+      "frontendName": "lakeside-mutual-customer-portal",
+      "displayName": "Lakeside Mutual - Customer Portal",
+      "type": "WEB_AUTO_INJECTED",
+      "enableRum": true,
+      "lbPort": 80,
+      "containerPort": 8000,
+      "domainRule": true,
+      "why": "Customer self-service portal (customer-self-service-frontend). Domain rule: catches every remaining port of the Lakeside hosts, so it must be last."
+    }
+  ]
+}

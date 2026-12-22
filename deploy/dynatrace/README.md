@@ -66,6 +66,11 @@ How the OTel side fits in:
 | Process crash / OOM detection (`risk.processCrash`, `selfservice.memoryLeak`) | Full | Partial (k8s events only) | k8s restarts only |
 | Metadata enrichment (`/var/lib/dynatrace/enrichment`) | Yes | Yes | No |
 
+## RUM frontends
+
+After the first sessions arrive, split the RUM data into one frontend per Lakeside app (customer portal, agent
+console, underwriting console, control panel with RUM off): see [rum/README.md](rum/README.md).
+
 ## Troubleshooting
 
 ```bash
