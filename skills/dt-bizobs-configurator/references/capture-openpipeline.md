@@ -1,0 +1,312 @@
+# Capture: business events from logs, spans and user events (OpenPipeline)
+
+Use when a step is visible in application logs, in span attributes that an HTTP capture rule cannot
+reach, or in RUM user events from the browser. The mechanism is identical for all three sources - only
+the schema family, the record fields and the routing situation differ.
+
+| | Logs | Spans | User events (RUM) |
+|---|---|---|---|
+| Pipeline schema | `builtin:openpipeline.logs.pipelines` | `builtin:openpipeline.spans.pipelines` | `builtin:openpipeline.user.events.pipelines` |
+| Routing schema | `builtin:openpipeline.logs.routing` | `builtin:openpipeline.spans.routing` | `builtin:openpipeline.user.events.routing` |
+| `op_route_append.py --data-type` | `logs` | `spans` | `user.events` |
+| Scope | `environment` | `environment` | `environment` |
+| Typical matcher fields | `k8s.namespace.name`, `k8s.container.name`, `content`, parsed fields | `service.name`, `span.name`, `span.kind`, span attributes | `frontend.name`, `characteristics.classifier`, `page.url.path`, `interaction.name`, `event_properties.*` |
+
+Token scopes: `settings:objects:read` / `settings:objects:write`.
+
+## How it fits together
+
+```
+ingested record
+  → routing (ONE ordered object, first matching entry wins)
+      → pipeline (customId + stages)
+          → dataExtraction.processors[]  ← the bizevent processor lives here
+```
+
+Two writes are required, in this order:
+
+1. **Create or update the pipeline** holding the `bizevent` processors. Capture its `objectId`.
+2. **Append a routing entry** that points at that `objectId` so the records actually reach it.
+
+Skipping step 2 is the most common failure: the pipeline exists, the processor is correct, and no
+bizevents appear because nothing routes into it.
+
+Prefer **one pipeline per business process** holding one `bizevent` processor per step. It keeps
+the routing table small and makes the whole process removable in one delete.
+
+## The `bizevent` processor
+
+Verified shape, from a working pipeline:
+
+```json
+{
+  "type": "bizevent",
+  "id": "processor_acme_orders_payment_authorized",
+  "description": "acme.orders.payment-authorized",
+  "enabled": true,
+  "matcher": "matchesValue(k8s.container.name, \"paymentservice\") and matchesPhrase(content, \"authorization approved\")",
+  "bizevent": {
+    "eventProvider": { "type": "constant", "constant": "acme.orders" },
+    "eventType":     { "type": "constant", "constant": "acme.orders.payment-authorized" },
+    "fieldExtraction": {
+      "type": "include",
+      "include": [
+        { "extractionType": "field", "sourceFieldName": "order_id",       "destinationFieldName": "orderId" },
+        { "extractionType": "field", "sourceFieldName": "payment_method", "destinationFieldName": "paymentMethod" },
+        { "extractionType": "constant", "constantFieldName": "processStep", "constantValue": "payment-authorized" }
+      ]
+    }
+  }
+}
+```
+
+### `eventProvider` / `eventType` assignment
+
+`type` is one of `constant`, `field`, `multiValueConstant`.
+
+```json
+{ "type": "constant", "constant": "acme.orders" }
+{ "type": "field", "field": { "sourceFieldName": "order.state", "defaultValue": "unknown" } }
+```
+
+Use `constant` for both in a business process design - the whole point of design rules 2 and 3 is
+that provider and type are stable, predictable strings. `field` is for generic pipelines that
+derive the type from the record, and it makes the Business Flow step list unpredictable.
+
+### `fieldExtraction`
+
+`type` is one of:
+
+| Value | Behaviour |
+|-------|-----------|
+| `include` | Only the listed fields are copied. **Use this.** |
+| `exclude` | Every field of the source record except those listed is copied |
+| `includeAll` | Every field of the source record is copied |
+
+`exclude` and `includeAll` are how a log-derived bizevent quietly acquires 40 Kubernetes and
+process fields: unbounded cardinality, real cost, and PII you never chose to capture. They are
+sometimes the pragmatic choice on an exploratory first pass - if you use one, say so, and narrow
+to `include` before the design is signed off (design rule 4).
+
+`include[]` entries, from the `FieldExtractionEntry` contract:
+
+| `extractionType` | Required properties |
+|------------------|---------------------|
+| `field` | `sourceFieldName`, `destinationFieldName`, optional `defaultValue` |
+| `constant` | `constantFieldName`, `constantValue` |
+
+`destinationFieldName` is the normalization lever for design rule 1: map each system's own key name
+onto the one flow-wide correlation field name.
+
+An optional `strategy` (`equals` / `startsWith`) controls how `sourceFieldName` is matched. Leave
+it unset for exact matching.
+
+### The `matcher`
+
+A DQL matcher expression evaluated per record, not a full query - no `fetch`, no pipe stages.
+Verified patterns:
+
+```
+matchesValue(k8s.container.name, "paymentservice")
+matchesPhrase(content, "authorization approved")
+isNotNull(order_id)
+matchesValue(k8s.namespace.name, "acme-shop") and isNull(future.timestamp)
+```
+
+Always test the matcher as a `filter` first (see `interview.md`, "verify its selectivity"). A
+matcher that is too broad is a cost incident; one that is too narrow is an empty funnel.
+
+If the business key needs parsing out of unstructured `content`, add a `dql` processor in the
+**`processing`** stage *before* the extraction stage, so the field exists by the time the
+`bizevent` processor runs:
+
+```json
+{
+  "type": "dql",
+  "id": "processor_parse_order_id",
+  "description": "Extract order id from checkout log line",
+  "enabled": true,
+  "matcher": "matchesPhrase(content, \"sending order with id\")",
+  "dql": { "script": "parse content, \"LD 'sending order with id ' LD:order_id\"" }
+}
+```
+
+### Parsing JSON log content
+
+Services that log JSON put the whole object in `content`; the business fields are not record
+attributes until something parses them. Add one `processing` stage `dql` processor per step (or one for
+the whole pipeline) that parses the JSON and copies the fields the `bizevent` processor needs onto the
+record under flat names:
+
+```json
+{
+  "type": "dql",
+  "id": "processor_<slug>_parse_json",
+  "description": "Parse JSON log content for business fields",
+  "enabled": true,
+  "matcher": "startsWith(content, \"{\")",
+  "dql": { "script": "parse content, \"JSON:j\"\n| fieldsAdd claim.id = j[\"claim.id\"], claim.status = j[\"claim.status\"], claim.amount = toDouble(j[\"claim.amount\"])\n| fieldsRemove j" }
+}
+```
+
+Keep the field list explicit (design rule 4) and remove the parsed object afterwards. Convert numeric
+KPI fields with `toDouble()` so the dashboard can sum them. Validate the whole pipeline with
+`dtctl create settings --validate-only` before the first apply: the DQL in a processor is only checked
+server-side.
+
+Then the `bizevent` matcher can use the parsed fields (`claim.status == "approved"`) rather than a
+phrase in `content`, which is both tighter and cheaper.
+
+## User events
+
+Everything above applies; these points are specific to RUM user events.
+
+- **Records.** One record per page view, navigation, interaction (`characteristics.classifier`:
+  `user_interaction`, `user_action`, `navigation`, `request`, `view_summary`, ...). Pick the one event that
+  marks the step, usually an interaction on a specific element or a navigation to a confirmation page, and
+  match it narrowly: `frontend.name == "<frontend>" and characteristics.classifier == "user_interaction"
+  and interaction.name == "<button text>"` or `page.url.path == "/quotes/accepted"`.
+- **The business key comes from the page.** RUM captures what the page renders as **event properties**:
+  configure `builtin:rum.web.capture-properties` on the frontend (CSS selector, then attribute or text
+  accessor; the property arrives as `event_properties.<name>`). If the key is only in the URL, parse it from
+  `page.url.path` in a `processing` stage `dql` processor. Event-property capture is RUM configuration on the
+  frontend, created by this skill like any other capture config; record its scope in `applied.ids.json`,
+  not in a committed file (the scope is a frontend ID).
+- **Routing is usually already taken.** Frontends often have a route that sends all their user events to
+  one pipeline (for user identification, tagging or masking). The first matching route wins, so an appended
+  route behind it never receives anything. If the user owns that pipeline, extend it
+  (`overlap-check.md`, "Owned pipelines"); otherwise report the shadowing and capture the step from a
+  backend source instead (`capture-methods.md`).
+- **Volume.** A frontend emits many events per page; a matcher on `frontend.name` alone would create a
+  business event for every click. Always pin the classifier and the element or page.
+- **Identity.** `user.identifier` is only set for signed-in users. Do not use it as the correlation field
+  unless the flow is per user; carry it as a segmentation field instead (it is personal data, so design
+  rule 6 applies: get an explicit decision before capturing it).
+
+## Pipeline object shape
+
+A pipeline value has `customId`, `displayName`, `metadataList`, and one object per stage, each
+holding a `processors` array. Stages present on logs, spans and user-events pipelines:
+
+`processing`, `dataExtraction`, `metricExtraction`, `davis`, `storage`, `costAllocation`,
+`productAllocation`, `securityContext`, `smartscapeNodeExtraction`, `smartscapeEdgeExtraction`
+
+Send every stage you are not using as `{"processors": []}`. `customId` must be unique and stable -
+use `pipeline_<slug>_bizevents`.
+
+Optionally add a `storage` bucket assignment so this process's records land in a bucket with
+retention chosen for business reporting rather than the log default:
+
+```json
+"storage": { "processors": [
+  { "type": "bucketAssignment", "id": "bucket_<slug>", "description": "…",
+    "enabled": true, "matcher": "true",
+    "bucketAssignment": { "bucketName": "<existing_bucket>" } }
+] }
+```
+
+Only reference a bucket that already exists.
+
+## Routing - handle with care
+
+The routing configuration is a **single settings object** whose `value.routingEntries` is an
+ordered array of every route for that data type. Entry shape:
+
+```json
+{
+  "description": "Route acme order logs to the bizevent pipeline",
+  "enabled": true,
+  "matcher": "matchesValue(k8s.namespace.name, \"acme-orders\") and (matchesPhrase(content, \"order submitted\") or matchesPhrase(content, \"payment authorized\"))",
+  "pipelineId": "<objectId of the pipeline settings object>",
+  "pipelineType": "custom"
+}
+```
+
+`pipelineId` is the full base64 `objectId` returned when the pipeline was applied - not `customId`.
+
+**First match wins.** Before appending, read the existing entries and check that none of them
+already matches your records. If an earlier entry claims them, your pipeline will never receive
+them. This skill runs in isolated mode (`overlap-check.md`), so it will not add a processor to the
+pipeline that claims them, narrow someone else's matcher, or insert your entry ahead of theirs.
+Each of those changes existing behavior. Report the shadowing to the user and offer the two
+isolated-mode alternatives: capture that step with an HTTP rule instead, or drop the step.
+
+**Your route takes records away from the default pipeline.** A record goes to exactly one
+pipeline. Records that matched no route previously fell through to the default pipeline. Once your
+entry claims them, they go only to your pipeline and skip the default processing. So the matcher
+must claim only the log lines that represent business steps, for example
+`matchesValue(k8s.container.name, "paymentservice") and matchesPhrase(content, "authorization approved")`,
+and never a whole namespace or container. Tell the user about this side effect before Phase 5.
+
+```bash
+dtctl get settings --schema builtin:openpipeline.logs.routing -o json --plain \
+  --jq '.[0].value.routingEntries[] | {description, matcher, enabled}'
+```
+
+Because the whole table lives in one object, a naive `apply` replaces every route in the
+environment. **Always use `scripts/op_route_append.py`** (or `op-route-append.ps1` on a
+PowerShell-only machine), which reads the current object, appends one entry, and writes it back with a
+pre-write backup:
+
+```bash
+python3 scripts/op_route_append.py --data-type logs \
+  --description "Route acme order logs to the bizevent pipeline" \
+  --matcher 'matchesValue(k8s.namespace.name, "acme-orders") and (matchesPhrase(content, "order submitted") or matchesPhrase(content, "payment authorized"))' \
+  --pipeline-id '<objectId>' \
+  --backup-dir business-observability/<slug>/backup \
+  --context <ctx> \
+  --dry-run
+```
+
+`--pipeline-file business-observability/<slug>/capture/pipeline-logs.json` instead of `--pipeline-id`
+takes the ID from `applied.ids.json`. Drop `--dry-run` to write. PowerShell equivalent:
+
+```powershell
+./scripts/op-route-append.ps1 -DataType logs `
+  -Description "Route acme order logs to the bizevent pipeline" `
+  -Matcher 'matchesValue(k8s.namespace.name, "acme-orders") and (matchesPhrase(content, "order submitted") or matchesPhrase(content, "payment authorized"))' `
+  -PipelineId '<objectId>' `
+  -BackupDir business-observability/<slug>/backup `
+  -Context <ctx> `
+  -WhatIf
+```
+
+Drop `-WhatIf` to write. The backup either script leaves behind is the rollback path in
+`apply-and-rollback.md`.
+
+## Extending an owned pipeline
+
+When the step's records already route to a pipeline the user has confirmed they own
+(`overlap-check.md`, "Owned pipelines"), there is no new pipeline and no routing entry. Put this
+session's processors in a file - an object mapping stage name to a list of processors - and add them with:
+
+```bash
+python3 scripts/op_pipeline_extend.py \
+  --pipeline-custom-id <customId of the owned pipeline> \
+  --data-type user.events \
+  --processors-file business-observability/<slug>/capture/pipeline-extension-user-events.json \
+  --id-prefix processor_<slug>_ \
+  --backup-dir business-observability/<slug>/backup \
+  --context <ctx> --dry-run
+```
+
+It backs up the pipeline, adds each processor (or replaces one with the same `id` that this skill
+added earlier), and refuses to change or remove any other processor. Every processor `id` this skill
+adds starts with `processor_<slug>_`, which is how the script and a later rollback tell them apart.
+`dql` processors go in `processing`, `bizevent` processors in `dataExtraction`. If whoever owns the
+pipeline also manages it from code or a script, make sure that tool preserves processors it did not
+create, or the next run removes the business events.
+
+## Generating and applying
+
+Write to the artifact folder:
+
+- `business-observability/<slug>/capture/pipeline-logs.json` (from
+  `assets/openpipeline-pipeline.template.json`, one `bizevent` processor per log-evidenced step)
+- `business-observability/<slug>/capture/pipeline-spans.json` if any step is span-evidenced
+- `business-observability/<slug>/capture/pipeline-user-events.json` for user-event steps routed to a new
+  pipeline, or `pipeline-extension-user-events.json` for processors added to an owned pipeline
+- `business-observability/<slug>/capture/routing-entry-<data-type>.json` (record of what was appended,
+  with `pipelineId` as `<objectId of capture/pipeline-<data-type>.json>`, never the real ID)
+
+Then follow `apply-and-rollback.md`.

@@ -1,0 +1,70 @@
+{
+  "_comment": "builtin:openpipeline.logs.pipelines (swap to builtin:openpipeline.spans.pipelines for span-evidenced steps, builtin:openpipeline.user.events.pipelines for RUM user-event steps; for a pipeline the user owns, put only the processors in a stage->processors file for scripts/op_pipeline_extend.py instead). One pipeline per business process; one bizevent processor per step under dataExtraction. Delete this _comment key before applying. After applying, capture the returned objectId - the routing entry needs it.",
+  "schemaId": "builtin:openpipeline.logs.pipelines",
+  "scope": "environment",
+  "value": {
+    "customId": "pipeline_<SLUG>_bizevents",
+    "displayName": "<PROCESS_NAME> business events",
+    "metadataList": [],
+
+    "processing": {
+      "processors": [
+        {
+          "_comment": "Optional. Only needed when the business key must be parsed out of unstructured content. Must run before dataExtraction.",
+          "type": "dql",
+          "id": "processor_<SLUG>_parse",
+          "description": "Extract <CORRELATION_FIELD> from log content",
+          "enabled": true,
+          "matcher": "matchesPhrase(content, \"<PHRASE>\")",
+          "dql": { "script": "parse content, \"LD '<PHRASE> ' LD:<CORRELATION_FIELD>\"" }
+        }
+      ]
+    },
+
+    "dataExtraction": {
+      "processors": [
+        {
+          "type": "bizevent",
+          "id": "processor_<SLUG>_<STEP_SLUG>",
+          "description": "<EVENT_TYPE>",
+          "enabled": true,
+          "matcher": "matchesValue(k8s.container.name, \"<CONTAINER>\") and matchesPhrase(content, \"<PHRASE>\")",
+          "bizevent": {
+            "eventProvider": { "type": "constant", "constant": "<EVENT_PROVIDER>" },
+            "eventType": { "type": "constant", "constant": "<EVENT_TYPE>" },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "<SOURCE_FIELD_IN_LOG>",
+                  "destinationFieldName": "<CORRELATION_FIELD>"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "<SOURCE_KPI_FIELD>",
+                  "destinationFieldName": "<KPI_FIELD>",
+                  "defaultValue": "0"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "<STEP_SLUG>"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+
+    "metricExtraction": { "processors": [] },
+    "davis": { "processors": [] },
+    "costAllocation": { "processors": [] },
+    "productAllocation": { "processors": [] },
+    "securityContext": { "processors": [] },
+    "smartscapeNodeExtraction": { "processors": [] },
+    "smartscapeEdgeExtraction": { "processors": [] },
+    "storage": { "processors": [] }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "_comment": "builtin:bizevents.http.incoming v1.0.4. One file per process step (and one per error variant). Delete this _comment key before applying. Swap schemaId to builtin:bizevents.http.outgoing for an outbound-call step. All triggers are ANDed. Every trigger except EXISTS/N_EXISTS requires both `value` and `caseSensitive` - the server rejects the rule otherwise, and --dry-run does not catch it. scope: `environment`, or `<SCOPE>` when the rule is scoped to a host group (the app is deployed more than once - see capture-http.md, Choosing the scope). Keep the literal `<SCOPE>` in the committed file and record the real HOST_GROUP-<id> (from dt.entity.host_group) with `scripts/artifact_ids.py record <file> <objectId> --scope HOST_GROUP-<id>`; `artifact_ids.py stamp` fills it in at apply time. Use one copy of the rule per host group.",
+  "schemaId": "builtin:bizevents.http.incoming",
+  "scope": "<SCOPE>",
+  "value": {
+    "enabled": true,
+    "ruleName": "<PROCESS_NAME> - <STEP_NAME>",
+    "triggers": [
+      {
+        "source": {
+          "dataSource": "request.path"
+        },
+        "type": "EQUALS",
+        "value": "<REQUEST_PATH>",
+        "caseSensitive": true
+      },
+      {
+        "source": {
+          "dataSource": "request.method"
+        },
+        "type": "EQUALS",
+        "value": "POST",
+        "caseSensitive": true
+      },
+      {
+        "source": {
+          "dataSource": "response.statusCode"
+        },
+        "type": "EQUALS",
+        "value": "200",
+        "caseSensitive": false
+      }
+    ],
+    "event": {
+      "provider": {
+        "sourceType": "constant.string",
+        "source": "<EVENT_PROVIDER>"
+      },
+      "type": {
+        "sourceType": "constant.string",
+        "source": "<EVENT_TYPE>"
+      },
+      "category": {
+        "sourceType": "request.path"
+      },
+      "data": [
+        {
+          "name": "<CORRELATION_FIELD>",
+          "source": {
+            "sourceType": "response.body",
+            "path": "<jsonpath.without.leading.dollar>"
+          }
+        },
+        {
+          "name": "<KPI_FIELD>",
+          "source": {
+            "sourceType": "request.body",
+            "path": "<jsonpath.without.leading.dollar>"
+          }
+        },
+        {
+          "name": "<SEGMENT_FIELD>",
+          "source": {
+            "sourceType": "request.headers",
+            "path": "<Header-Name>"
+          }
+        }
+      ]
+    }
+  }
+}

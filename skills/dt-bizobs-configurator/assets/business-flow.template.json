@@ -1,0 +1,89 @@
+{
+  "_comment": "app:dynatrace.biz.flow:biz-flow-settings v0.10, scope environment only. Delete this _comment key before applying. ID formats are load-bearing: steps[].id = fresh UUIDv4; steps[].events[].id = 'provider:<provider>-event:<event.type>'; connections[].id = '<sourceStepId>__<targetStepId>'. events[].name and events[].provider must match the capture config exactly. Omit 'version' on create.",
+  "schemaId": "app:dynatrace.biz.flow:biz-flow-settings",
+  "scope": "environment",
+  "value": {
+    "name": "<PROCESS_NAME>",
+    "description": "<ONE_SENTENCE_DESCRIPTION>",
+
+    "analysisType": "fulfillment",
+    "analysisCustomLabel": "<e.g. Fulfilled orders>",
+    "analysisUnit": "<e.g. orders>",
+
+    "correlationID": "<CORRELATION_FIELD>",
+
+    "kpi": "<KPI_FIELD>",
+    "kpiLabel": "<e.g. Order value>",
+    "kpiUnit": "<e.g. USD>",
+    "kpiCalculation": "sum",
+    "kpiEvent": { "name": "<EVENT_TYPE_CARRYING_KPI>", "provider": "<EVENT_PROVIDER>" },
+
+    "priority": "high",
+    "bizeventBuckets": [],
+    "isSmartscapeTopologyEnabled": false,
+    "isDefaultQueryLimitIgnored": false,
+
+    "steps": [
+      {
+        "id": "<UUID_STEP_1>",
+        "name": "<Step 1 name>",
+        "isRoot": true,
+        "events": [
+          {
+            "id": "provider:<EVENT_PROVIDER>-event:<EVENT_TYPE_1>",
+            "name": "<EVENT_TYPE_1>",
+            "provider": "<EVENT_PROVIDER>",
+            "isError": false,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "<UUID_STEP_2>",
+        "name": "<Step 2 name>",
+        "events": [
+          {
+            "id": "provider:<EVENT_PROVIDER>-event:<EVENT_TYPE_2>",
+            "name": "<EVENT_TYPE_2>",
+            "provider": "<EVENT_PROVIDER>",
+            "isError": false,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:<EVENT_PROVIDER>-event:<EVENT_TYPE_2_FAILURE>",
+            "name": "<EVENT_TYPE_2_FAILURE>",
+            "provider": "<EVENT_PROVIDER>",
+            "isError": true,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "<UUID_STEP_3>",
+        "name": "<Terminal step name>",
+        "events": [
+          {
+            "id": "provider:<EVENT_PROVIDER>-event:<EVENT_TYPE_3>",
+            "name": "<EVENT_TYPE_3>",
+            "provider": "<EVENT_PROVIDER>",
+            "isError": false,
+            "isDisabled": false
+          }
+        ]
+      }
+    ],
+
+    "connections": [
+      {
+        "id": "<UUID_STEP_1>__<UUID_STEP_2>",
+        "source": "<UUID_STEP_1>",
+        "target": "<UUID_STEP_2>"
+      },
+      {
+        "id": "<UUID_STEP_2>__<UUID_STEP_3>",
+        "source": "<UUID_STEP_2>",
+        "target": "<UUID_STEP_3>"
+      }
+    ]
+  }
+}

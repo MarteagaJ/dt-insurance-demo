@@ -1,0 +1,154 @@
+{
+  "name": "<PROCESS_NAME> - Business Observability",
+  "type": "dashboard",
+  "content": {
+    "version": 21,
+    "variables": [],
+    "tiles": {
+      "0": {
+        "type": "markdown",
+        "content": "# <PROCESS_NAME>\n**Owner:** <OWNER> &nbsp;|&nbsp; **One instance =** one `<CORRELATION_FIELD>` &nbsp;|&nbsp; **Target completion:** <TARGET>%\n\nPowered by business events under provider `<EVENT_PROVIDER>`. Instances started near the end of the selected timeframe may not have had time to complete, which reads as a dip in completion rate."
+      },
+
+      "1": {
+        "type": "data",
+        "title": "Instances started",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\" and event.type == \"<FIRST_TYPE>\"\n| filter isNotNull(<CORRELATION_FIELD>)\n| summarize started = countDistinctExact(<CORRELATION_FIELD>)",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": { "recordField": "started", "label": "Started", "colorThresholdTarget": "value", "isIconVisible": true }
+        },
+        "querySettings": {}
+      },
+
+      "2": {
+        "type": "data",
+        "title": "Completion rate",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>)\n| summarize {reachedEnd = countIf(event.type == \"<LAST_TYPE>\") > 0}, by:{<CORRELATION_FIELD>}\n| summarize {started = count(), completed = countIf(reachedEnd == true)}\n| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)\n| fields completionRate",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": { "recordField": "completionRate", "label": "Completed", "colorThresholdTarget": "value", "isIconVisible": true },
+          "thresholds": [
+            {
+              "id": 1, "field": "completionRate", "title": "", "isEnabled": true,
+              "rules": [
+                { "id": 0, "color": { "Default": "var(--dt-colors-charts-status-critical-default, #c62239)" }, "comparator": "≥", "label": "CRITICAL", "value": 0 },
+                { "id": 1, "color": { "Default": "var(--dt-colors-charts-status-warning-default, #eea53c)" }, "comparator": "≥", "label": "WARN", "value": "<WARN_PCT>" },
+                { "id": 2, "color": { "Default": "var(--dt-colors-charts-status-ideal-default, #2f6862)" }, "comparator": "≥", "label": "OK", "value": "<TARGET>" }
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            { "identifier": "completionRate", "unitCategory": "percentage", "baseUnit": "percent", "displayUnit": null, "decimals": 1, "suffix": "", "delimiter": false }
+          ]
+        },
+        "querySettings": {}
+      },
+
+      "3": {
+        "type": "data",
+        "title": "<KPI_LABEL>",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\" and event.type == \"<KPI_EVENT_TYPE>\"\n| filter isNotNull(<CORRELATION_FIELD>) and isNotNull(<KPI_FIELD>)\n| summarize {kpiPerInstance = takeFirst(toDouble(<KPI_FIELD>))}, by:{<CORRELATION_FIELD>}\n| summarize total = sum(kpiPerInstance)",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": { "recordField": "total", "label": "<KPI_LABEL>", "colorThresholdTarget": "value", "isIconVisible": true }
+        },
+        "querySettings": {}
+      },
+
+      "4": {
+        "type": "data",
+        "title": "Failed instances",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ERROR_TYPES>})\n| summarize failures = countDistinctExact(<CORRELATION_FIELD>)",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": { "recordField": "failures", "label": "Failures", "colorThresholdTarget": "value", "isIconVisible": true }
+        },
+        "querySettings": {}
+      },
+
+      "5": {
+        "type": "data",
+        "title": "Funnel by step",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>)\n| fieldsAdd <STEP_ORDER_EXPR>\n| summarize instances = countDistinctExact(<CORRELATION_FIELD>), by:{stepOrder, stepName}\n| sort stepOrder asc\n| fields stepName, instances",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": { "categoryAxis": ["stepName"], "valueAxis": ["instances"], "categoricalBarChartSettings": { "layout": "horizontal" }, "legend": { "hidden": true } }
+        },
+        "querySettings": {}
+      },
+
+      "6": {
+        "type": "data",
+        "title": "Started vs completed over time",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {\"<FIRST_TYPE>\", \"<LAST_TYPE>\"})\n| filter isNotNull(<CORRELATION_FIELD>)\n| makeTimeseries {started = countDistinctExact(if(event.type == \"<FIRST_TYPE>\", <CORRELATION_FIELD>)), completed = countDistinctExact(if(event.type == \"<LAST_TYPE>\", <CORRELATION_FIELD>))}",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": { "xAxisScaling": "analyzedTimeframe", "legend": { "position": "bottom" } }
+        },
+        "querySettings": {}
+      },
+
+      "7": {
+        "type": "data",
+        "title": "Cycle time (completed instances)",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>)\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), reachedEnd = countIf(event.type == \"<LAST_TYPE>\") > 0}, by:{<CORRELATION_FIELD>}\n| filter reachedEnd == true\n| fieldsAdd cycleTime = lastSeen - firstSeen\n| summarize {p50 = percentile(cycleTime, 50), p90 = percentile(cycleTime, 90)}",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      },
+
+      "8": {
+        "type": "data",
+        "title": "Stuck in flight (over <SLA_LABEL>)",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>)\n| fieldsAdd <STEP_ORDER_EXPR>\n| summarize {firstSeen = takeMin(timestamp), furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{<CORRELATION_FIELD>}\n| filter furthestStep < <LAST_STEP_ORDINAL>\n| fieldsAdd age = now() - firstSeen\n| filter age > <SLA>\n| summarize stuck = count(), by:{furthestStepName}\n| sort stuck desc",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": { "categoryAxis": ["furthestStepName"], "valueAxis": ["stuck"], "categoricalBarChartSettings": { "layout": "horizontal" }, "legend": { "hidden": true } }
+        },
+        "querySettings": {}
+      },
+
+      "9": {
+        "type": "data",
+        "title": "Failures by reason",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ERROR_TYPES>})\n| summarize failures = countDistinctExact(<CORRELATION_FIELD>), by:{event.type, <REASON_FIELD>}\n| sort failures desc\n| limit 20",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      },
+
+      "10": {
+        "type": "data",
+        "title": "By <SEGMENT_FIELD>",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>) and isNotNull(<SEGMENT_FIELD>)\n| summarize {segment = takeFirst(<SEGMENT_FIELD>), reachedEnd = countIf(event.type == \"<LAST_TYPE>\") > 0, kpiPerInstance = takeFirst(toDouble(<KPI_FIELD>))}, by:{<CORRELATION_FIELD>}\n| summarize {instances = count(), completed = countIf(reachedEnd == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}\n| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)\n| sort kpiTotal desc\n| limit 25",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      },
+
+      "11": {
+        "type": "data",
+        "title": "Slowest in-flight instances",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>)\n| fieldsAdd <STEP_ORDER_EXPR>\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName), kpiValue = takeFirst(toDouble(<KPI_FIELD>))}, by:{<CORRELATION_FIELD>}\n| filter furthestStep < <LAST_STEP_ORDINAL>\n| fieldsAdd age = now() - firstSeen\n| sort age desc\n| limit 50\n| fields <CORRELATION_FIELD>, furthestStepName, firstSeen, lastSeen, age, kpiValue",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      }
+    },
+    "layouts": {
+      "0":  { "x": 0,  "y": 0,  "w": 24, "h": 2 },
+      "1":  { "x": 0,  "y": 2,  "w": 6,  "h": 4 },
+      "2":  { "x": 6,  "y": 2,  "w": 6,  "h": 4 },
+      "3":  { "x": 12, "y": 2,  "w": 6,  "h": 4 },
+      "4":  { "x": 18, "y": 2,  "w": 6,  "h": 4 },
+      "5":  { "x": 0,  "y": 6,  "w": 12, "h": 8 },
+      "6":  { "x": 12, "y": 6,  "w": 12, "h": 8 },
+      "7":  { "x": 0,  "y": 14, "w": 8,  "h": 8 },
+      "8":  { "x": 8,  "y": 14, "w": 8,  "h": 8 },
+      "9":  { "x": 16, "y": 14, "w": 8,  "h": 8 },
+      "10": { "x": 0,  "y": 22, "w": 12, "h": 8 },
+      "11": { "x": 12, "y": 22, "w": 12, "h": 8 }
+    }
+  }
+}
