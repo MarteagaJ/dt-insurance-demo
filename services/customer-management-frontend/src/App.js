@@ -8,6 +8,7 @@ import Home from "./pages/Home"
 import NewCustomer from "./pages/NewCustomer"
 import CustomerDetail from "./pages/CustomerDetail"
 import EditCustomer from "./pages/EditCustomer"
+import SignIn from "./pages/SignIn"
 import SiteHeader from "./components/SiteHeader"
 import MenuBar from "./components/MenuBar"
 
@@ -33,6 +34,11 @@ export default class App extends React.Component<{}> {
 
             <Switch>
               <Route exact path="/" render={(props) => <Home {...props} />} />
+              <Route
+                exact
+                path="/signin"
+                render={(props) => <SignIn {...props} />}
+              />
               <Route
                 exact
                 path="/customers/new"

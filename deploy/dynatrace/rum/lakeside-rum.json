@@ -6,7 +6,8 @@
     "lbPort = web-gateway Service / public port (k8s, EC2+k3s); containerPort = port inside compose / the pod.",
     "Public hosts (Elastic IP, load balancer DNS name, ...) are passed with --host; internalHost is the in-cluster",
     "name the Playwright browser traffic uses.",
-    "hostPrefixes: host-based routing on port 80 (<prefix>.<domain>). For an IP host the domain is <ip-with-dashes>.<wildcardDnsSuffix>; for a DNS host it is the host itself. The gateway sends any other host on port 80 to the portal."
+    "hostPrefixes: host-based routing on port 80 (<prefix>.<domain>). For an IP host the domain is <ip-with-dashes>.<wildcardDnsSuffix>; for a DNS host it is the host itself. The gateway sends any other host on port 80 to the portal.",
+    "userIdentifier: each RUM frontend captures the signed-in user's email (#lm-signed-in-user, data-user-email) as event_properties.<eventProperty>; a user-events route sends the Lakeside frontends to a Lakeside OpenPipeline pipeline that copies it into user.identifier."
   ],
   "rulePrefix": "[lakeside-mutual]",
   "internalHost": "web-gateway",
@@ -66,5 +67,27 @@
       "domainRule": true,
       "why": "Customer self-service portal (customer-self-service-frontend). Domain rule: catches every remaining port of the Lakeside hosts, so it must be last."
     }
-  ]
+  ],
+  "userIdentifier": {
+    "eventProperty": "user_email",
+    "capturingSteps": [
+      {
+        "captureType": "QUERY_SELECTOR",
+        "captureValue": "#lm-signed-in-user"
+      },
+      {
+        "captureType": "DOM_ATTRIBUTE_ACCESSOR",
+        "captureValue": "data-user-email"
+      }
+    ],
+    "pipeline": {
+      "customId": "lakeside-mutual-user-identifier",
+      "displayName": "[lakeside-mutual] User identifier"
+    },
+    "routeFirst": true,
+    "extraFields": {
+      "primary_tags.env": "prod"
+    },
+    "why": "Doc: Experience Vitals > Event and session properties > Enrich the user identifier from event properties. The route goes above every other user-events route (first match wins). extraFields keeps what a catch-all user-events route in a shared tenant may add to every other frontend's events, because Lakeside events no longer reach it."
+  }
 }

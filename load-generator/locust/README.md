@@ -12,7 +12,7 @@ always-on demo the page reached about 20 MB, and at the chart's 512Mi limit the 
 
 | Class | Weight | Behaviour |
 |---|---|---|
-| `CustomerPortalUser` | 6 | Instant estimates (highest volume), login as the demo user or sign up a fresh customer (signup, login, registration), view profile and policies, request an insurance quote and poll until it is answered, then accept it (85%) or reject it, file claims against their own policies, pay open invoices |
+| `CustomerPortalUser` | 6 | Instant estimates (highest volume), login as one of the seeded customers ([demo_users.py](demo_users.py), skewed like the browser traffic) or sign up a fresh customer (signup, login, registration), view profile and policies, request an insurance quote and poll until it is answered, then accept it (85%) or reject it, file claims against their own policies, pay open invoices |
 | `CallCenterAgent` | 2 | List and search customers, open customer details and interaction logs (sometimes acknowledging them), read notifications |
 | `Underwriter` | 1 | List and view policies (with `expand=customer`), customers and their policies, and quote requests |
 
@@ -48,7 +48,8 @@ New services: `GET /api/quotes/estimate?product&age&postalCode&coverage`, `POST 
 | `JITTER_PCT` | `10` | Random jitter as a percentage of the range, re-rolled every minute |
 | `LOCUST_USERS` / `LOCUST_SPAWN_RATE` | `10` / `2` | Used when `LOAD_SHAPE=constant` |
 | `SUMMARY_INTERVAL_SECONDS` | `60` | Summary log line interval |
-| `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` | `admin@example.com` / `1password` | Upstream demo login |
+| `DEMO_USERS` / `DEMO_USER_SKEW` / `DEMO_USER_SEED` | `50` / `0.8` / `7` | Seeded customers to log in as, and how skewed the picks are (see [browser README](../browser/README.md#users-and-returning-visitors)) |
+| `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` | unset | Pin every portal login to this one user instead |
 | `SIGNUP_RATIO` | `0.4` | Share of portal visits that sign up a fresh customer |
 
 ## Run

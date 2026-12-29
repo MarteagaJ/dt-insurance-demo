@@ -133,6 +133,18 @@ const MenuBar = (props: Props) => {
             </Fragment>
           )}
           <Menu.Menu position="right">
+            {props.user != null && props.user.email && (
+              // Dynatrace RUM captures this element's data-user-email attribute as an event property, and
+              // OpenPipeline turns it into the session's user.identifier (deploy/dynatrace/rum/README.md).
+              <Menu.Item
+                id="lm-signed-in-user"
+                data-user-email={props.user.email}
+                data-testid="signed-in-user"
+                icon="user"
+                content={props.user.email}
+                title="Signed in"
+              />
+            )}
             <Menu.Item
               icon="sign out"
               title="Logout"

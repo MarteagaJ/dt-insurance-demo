@@ -1,6 +1,6 @@
 ---
 name: lakeside-rum-config
-description: Create or update the Dynatrace RUM configuration for the Lakeside Mutual demo (dt-insurance-demo) — the four web frontends (customer portal, agent console, underwriting console, problem control panel with RUM off) and the ordered application detection rules that route web-gateway traffic to them — using dtctl and deploy/dynatrace/rum/configure_rum.py, then verify routing with DQL. Use whenever the user wants to set up, fix, re-point or check Lakeside Mutual RUM frontends, detection rules or "app detection", wants Lakeside traffic out of "My web application", deploys the demo to a new host / Elastic IP / load balancer / Dynatrace environment, or asks why Lakeside RUM data lands in the wrong frontend. Not for generic RUM analysis (use dt-obs-frontends) or for non-Lakeside apps.
+description: Create or update the Dynatrace RUM configuration for the Lakeside Mutual demo (dt-insurance-demo) — the four web frontends (customer portal, agent console, underwriting console, problem control panel with RUM off), the ordered application detection rules that route web-gateway traffic to them, and the session user identifier (event-property capture rules plus an OpenPipeline user-events pipeline and route) — using dtctl and deploy/dynatrace/rum/configure_rum.py, then verify routing with DQL. Use whenever the user wants to set up, fix, re-point or check Lakeside Mutual RUM frontends, detection rules or "app detection", wants Lakeside traffic out of "My web application", deploys the demo to a new host / Elastic IP / load balancer / Dynatrace environment, asks why Lakeside RUM data lands in the wrong frontend, or asks why Lakeside sessions show no or the wrong user identifier. Not for generic RUM analysis (use dt-obs-frontends) or for non-Lakeside apps.
 ---
 
 # Lakeside Mutual RUM configuration
@@ -95,7 +95,17 @@ python3 deploy/dynatrace/rum/configure_rum.py --context <ctx> --host <host>   # 
 ```
 
 Detection rules need only `settings:objects:write` (the default `readwrite-all` OAuth login has it). New rules
-are appended after existing ones, in order. Creating frontends in the UI leaves a placeholder rule per frontend
+are appended after existing ones, in order.
+
+The same run sets up the **user identifier** (README section "User identifier"): a capture rule per RUM frontend
+(`builtin:rum.web.capture-properties`: CSS selector `#lm-signed-in-user` → DOM attribute `data-user-email` →
+`event_properties.user_email`), the user-events pipeline `[lakeside-mutual] User identifier` (`fieldsAdd
+user.identifier = event_properties.user_email`, plus `extraFields`), and a `[lakeside-mutual]` user-events route
+put **first**. Routes are first-match: read back the dry run's route list to the user, because Lakeside events stop
+reaching any catch-all route below it (e.g. `isNotNull(frontend.name)` owned by another team). If that route's
+pipeline adds fields Lakeside should keep, add them to `userIdentifier.extraFields` (other teams' pipelines are
+often not readable: compare the fields on Lakeside events before and after instead). `--skip-user-identifier`
+leaves all of this alone. Creating frontends in the UI leaves a placeholder rule per frontend
 (e.g. `DOMAIN_CONTAINS lake`); the script lists them as `unmanaged rule`. Ask the user before removing them, then
 re-run with `--prune-unmanaged`.
 
@@ -121,6 +131,22 @@ Expected: `web-gateway`, `<host>`, `<domain>` and `portal.<domain>` → `lakesid
 `agents.<domain>` → `lakeside-mutual-agent-console`; `:8082` and `underwriting.<domain>` → `lakeside-mutual-underwriting`;
 **no rows** for `:8083`, `control.<domain>` or `locust.<domain>` (control panel RUM off). Rows still under
 `My_web_application` right after applying are usually pages loaded before the rules; re-query on a fresh window.
+
+Then check the user identifier (needs `storage:fieldsets:read` for `builtin-sensitive-user-events-and-sessions`):
+
+```bash
+DTCTL_CONTEXT=<ctx> dtctl query -o csv -f - <<'EOF'
+fetch user.events, from: now()-30m
+| filter startsWith(frontend.name, "lakeside-mutual-")
+| summarize events = count(), with_property = countIf(isNotNull(event_properties.user_email)),
+    with_identifier = countIf(isNotNull(user.identifier)), users = countDistinct(user.identifier),
+    by: {frontend.name, dt.openpipeline.pipelines}
+EOF
+```
+
+Expected: the Lakeside pipeline in `dt.openpipeline.pipelines`, `with_identifier` equal to `with_property`, dozens of
+portal users and up to 8 agents / 5 underwriters. The property only appears once the app images with
+`#lm-signed-in-user` run.
 
 ### 6. Report
 

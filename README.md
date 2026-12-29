@@ -77,9 +77,9 @@ docker compose up -d        # pulls images from GHCR; add --build to build local
 
 | URL | What |
 |---|---|
-| http://localhost:8000 | Customer portal. Log in as `admin@example.com` / `1password`, or sign up |
-| http://localhost:8001 | Call-center agent console |
-| http://localhost:8002 | Underwriter console |
+| http://localhost:8000 | Customer portal. Log in as `admin@example.com` / `1password` (or any of the 50 seeded customers in `mock_users_small.csv`), or sign up |
+| http://localhost:8001 | Call-center agent console ("Sign in" picks an agent, no password) |
+| http://localhost:8002 | Underwriter console ("Sign in" picks an underwriter, no password) |
 | http://localhost:8003 | **Problem-pattern control panel** |
 | http://localhost:8089 | Locust (load generator) UI |
 

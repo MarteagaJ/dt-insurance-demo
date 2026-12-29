@@ -7,7 +7,8 @@ All traffic goes through the web-gateway (docs/ARCHITECTURE.md §2):
   /api/quotes, /api/claims, /api/invoices, /api/payments -> new services (path unchanged)
 
 User classes:
-  CustomerPortalUser (heaviest) - estimates, login/signup, profile, policies, quote request -> accept, claims, invoices
+  CustomerPortalUser (heaviest) - estimates, login/signup, profile, policies, quote request -> accept, claims, invoices.
+                                  Logs in as one of the seeded customers from demo_users.py (skewed), or signs up.
   CallCenterAgent               - customer search/list/details, interaction logs, notifications
   Underwriter                   - policy-management policies, customers, quote requests
 
@@ -28,6 +29,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import gevent
 from locust import HttpUser, LoadTestShape, between, events, task
 from locust.runners import WorkerRunner
+
+from demo_users import CUSTOMERS
 
 log = logging.getLogger("loadgen")
 
@@ -61,8 +64,6 @@ DIURNAL_PERIOD_HOURS = _env_float("DIURNAL_PERIOD_HOURS", 24)
 DIURNAL_PEAK_HOUR_UTC = _env_float("DIURNAL_PEAK_HOUR_UTC", 15)
 JITTER_PCT = _env_float("JITTER_PCT", 10)
 SUMMARY_INTERVAL_SECONDS = _env_int("SUMMARY_INTERVAL_SECONDS", 60)
-DEMO_USER_EMAIL = _env("DEMO_USER_EMAIL", "admin@example.com")
-DEMO_USER_PASSWORD = _env("DEMO_USER_PASSWORD", "1password")
 SIGNUP_RATIO = _env_float("SIGNUP_RATIO", 0.4)
 SIGNUP_PASSWORD = _env("SIGNUP_PASSWORD", "loadgen-Passw0rd")
 
@@ -157,10 +158,12 @@ class CustomerPortalUser(ApiUser):
         self.policies: List[Dict[str, Any]] = []
         self.pending_quotes: Dict[int, float] = {}
         self.tasks_left = random.randint(20, 60)
+        # A returning customer: one of the seeded customers, skewed so some come back far more often (demo_users.py).
+        self.demo_customer = CUSTOMERS.pick()
         if random.random() < SIGNUP_RATIO:
             if self.signup():
                 return
-        self.login(DEMO_USER_EMAIL, DEMO_USER_PASSWORD)
+        self.login(self.demo_customer.email, self.demo_customer.password)
 
     def auth(self) -> Dict[str, str]:
         return {"X-Auth-Token": self.token} if self.token else {}
@@ -213,7 +216,7 @@ class CustomerPortalUser(ApiUser):
         if self.tasks_left <= 0:
             self.start_session()  # end the "visit" and come back as a new or returning customer
         if not self.token or not self.customer_id:
-            if not self.login(DEMO_USER_EMAIL, DEMO_USER_PASSWORD):
+            if not self.login(self.demo_customer.email, self.demo_customer.password):
                 return False
         return bool(self.customer_id)
 
@@ -597,7 +600,7 @@ def _wait_for_app(environment, **_kwargs) -> None:
     while time.time() < _ready_deadline:
         try:
             r = requests.post(TARGET_BASE_URL + SS + "/auth", timeout=5,
-                              json={"email": DEMO_USER_EMAIL, "password": DEMO_USER_PASSWORD})
+                              json={"email": CUSTOMERS.members[0].email, "password": CUSTOMERS.members[0].password})
             if r.status_code == 200 and r.json().get("token"):
                 log.info("application ready (demo login works); starting load")
                 _ready_done = True

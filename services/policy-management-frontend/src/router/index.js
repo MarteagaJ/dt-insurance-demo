@@ -8,6 +8,7 @@ import Customers from '@/components/Customers'
 import CustomerDetail from '@/components/CustomerDetail'
 import EditPolicy from '@/components/EditPolicy'
 import CreatePolicy from '@/components/CreatePolicy'
+import SignIn from '@/components/SignIn'
 
 Vue.use(Router)
 
@@ -18,6 +19,11 @@ export default new Router({
       path: '/',
       name: 'Policies',
       component: Policies
+    },
+    {
+      path: '/signin',
+      name: 'SignIn',
+      component: SignIn
     },
     {
       path: '/policies/:policyid',

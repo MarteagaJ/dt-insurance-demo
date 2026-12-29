@@ -1,12 +1,18 @@
 """Always-on real-browser sessions for Dynatrace RUM (Lakeside Mutual demo).
 
-Each worker loops forever. Every session runs in a new browser context (so each one is a fresh RUM session) with a
-random viewport, user agent, locale and time zone, and runs one weighted journey:
+Each worker loops forever. Every session runs in a new browser context (so each one is a new RUM session) and runs
+one weighted journey:
 
-  portal          login -> policies -> quote -> claim -> billing (-> profile)
+  portal          login as one of the seeded customers -> policies -> quote -> claim -> billing (-> profile)
   anonymous       landing page -> instant estimate(s) -> leaves (sometimes via the login page)
-  agent_console   call-center console: search customers, open customer rows
-  underwriter     underwriter console (read-only): policies, quote requests, customers, detail pages
+  agent_console   call-center console, signed in as one of the agents: search customers, open customer rows
+  underwriter     underwriter console (read-only), signed in as one of the underwriters: policies, quote requests,
+                  customers, detail pages
+
+Who signs in comes from demo_users.py (skewed, so some people return far more often than others). Each person keeps
+"their" browser between sessions: the same device, locale and time zone, and their cookies and localStorage (kept
+in memory), so Dynatrace sees returning users. Anonymous visitors get a fresh random browser every time.
+The apps show the signed-in user in #lm-signed-in-user; Dynatrace RUM captures it from there (no identifyUser call).
 
 Selectors use the data-testid attributes added to the frontends, with text/role/CSS fallbacks.
 Every error is caught and logged, the browser is relaunched if it crashes, and a heartbeat is logged.
@@ -20,10 +26,13 @@ import random
 import signal
 import sys
 import time
+import zlib
 from collections import Counter
-from typing import Awaitable, Callable, Dict, List, Optional, Sequence
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 from playwright.async_api import Browser, BrowserContext, Locator, Page, Playwright, async_playwright
+
+from demo_users import AGENT_POPULATION, CUSTOMERS, UNDERWRITER_POPULATION, Customer, Staff
 
 
 def _env(name: str, default: str) -> str:
@@ -44,8 +53,8 @@ NAV_TIMEOUT_MS = int(_env("NAV_TIMEOUT_MS", "30000"))
 ELEMENT_TIMEOUT_MS = int(_env("ELEMENT_TIMEOUT_MS", "8000"))
 THINK_MIN_SECONDS = float(_env("THINK_MIN_SECONDS", "1"))
 THINK_MAX_SECONDS = float(_env("THINK_MAX_SECONDS", "5"))
-DEMO_USER_EMAIL = _env("DEMO_USER_EMAIL", "admin@example.com")
-DEMO_USER_PASSWORD = _env("DEMO_USER_PASSWORD", "1password")
+PERSIST_BROWSER_STATE = _env("PERSIST_BROWSER_STATE", "true").lower() != "false"
+SIGN_OUT_PROBABILITY = float(_env("SIGN_OUT_PROBABILITY", "0.15"))  # console staff who sign out at the end
 JOURNEY_WEIGHTS = {
     "portal": float(_env("JOURNEY_WEIGHT_PORTAL", "5")),
     "anonymous": float(_env("JOURNEY_WEIGHT_ANONYMOUS", "3")),
@@ -88,6 +97,7 @@ class Stats:
         self.ok: Counter = Counter()
         self.failed: Counter = Counter()
         self.step_errors: Counter = Counter()
+        self.users: Counter = Counter()
         self.browser_restarts = 0
         self.last_success = time.monotonic()
         self.started = time.monotonic()
@@ -136,18 +146,35 @@ class BrowserManager:
             await self._close_quietly()
 
 
-async def new_context(browser: Browser, playwright: Playwright) -> BrowserContext:
-    locale, tz = random.choice(LOCALES)
-    if random.random() < 0.3:
+# Cookies and localStorage per signed-in person ("customer:<email>", "agent:<email>", ...), so the next session of
+# the same person continues in "their" browser. In memory only: a restart makes everyone a new visitor once.
+BROWSER_STATE: Dict[str, Any] = {}
+
+
+async def new_context(browser: Browser, playwright: Playwright, persona: Optional[str] = None) -> BrowserContext:
+    """A random browser for anonymous visitors; a stable one (device, locale, stored state) for a known person."""
+    rng = random.Random(zlib.crc32(persona.encode())) if persona else random
+    locale, tz = rng.choice(LOCALES)
+    extra: Dict[str, Any] = {"locale": locale, "timezone_id": tz}
+    if persona and PERSIST_BROWSER_STATE and persona in BROWSER_STATE:
+        extra["storage_state"] = BROWSER_STATE[persona]
+    staff = persona is not None and not persona.startswith("customer:")
+    if rng.random() < (0.05 if staff else 0.3):  # staff work at a desk
         names = [n for n in MOBILE_DEVICES if n in playwright.devices] or ["Pixel 7"]
-        device = dict(playwright.devices[random.choice(names)])
+        device = dict(playwright.devices[rng.choice(names)])
         device.pop("default_browser_type", None)
-        return await browser.new_context(**device, locale=locale, timezone_id=tz)
-    profile = random.choice(DESKTOP_PROFILES)
-    width, height = random.choice(profile["viewports"])
-    return await browser.new_context(
-        user_agent=profile["ua"], viewport={"width": width, "height": height}, locale=locale, timezone_id=tz
-    )
+        return await browser.new_context(**device, **extra)
+    profile = rng.choice(DESKTOP_PROFILES)
+    width, height = rng.choice(profile["viewports"])
+    return await browser.new_context(user_agent=profile["ua"], viewport={"width": width, "height": height}, **extra)
+
+
+async def save_state(context: BrowserContext, persona: Optional[str]) -> None:
+    if persona and PERSIST_BROWSER_STATE:
+        try:
+            BROWSER_STATE[persona] = await asyncio.wait_for(context.storage_state(), timeout=10)
+        except Exception:  # noqa: BLE001 - keep the previous state
+            pass
 
 
 # ------------------------------------------------------------------------------------------------
@@ -267,12 +294,12 @@ def _is_browser_crash(exc: BaseException) -> bool:
 # ------------------------------------------------------------------------------------------------
 # Journeys
 # ------------------------------------------------------------------------------------------------
-async def login(page: Page) -> None:
+async def login(page: Page, customer: Customer) -> None:
     if not await click(page, "nav-login", ["a:has-text('Login')", "a:has-text('Log in')", "a:has-text('Sign in')"],
                        timeout=3000):
         await goto(page, TARGET_BASE_URL + "/login")
-    ok = await set_value(page, "login-email", DEMO_USER_EMAIL, ["input[type=email]", "input[name=email]"])
-    ok = await set_value(page, "login-password", DEMO_USER_PASSWORD,
+    ok = await set_value(page, "login-email", customer.email, ["input[type=email]", "input[name=email]"])
+    ok = await set_value(page, "login-password", customer.password,
                          ["input[type=password]", "input[name=password]"]) and ok
     if not ok:
         raise RuntimeError("login form not found")
@@ -281,10 +308,34 @@ async def login(page: Page) -> None:
                                               "button:has-text('Login')", "button:has-text('Sign in')"]):
         await page.keyboard.press("Enter")
     await page.wait_for_load_state("networkidle", timeout=15000)
-    try:  # Tag the RUM session with the user (no-op without the Dynatrace RUM agent).
-        await page.evaluate("u => { if (window.dtrum && dtrum.identifyUser) dtrum.identifyUser(u); }", DEMO_USER_EMAIL)
-    except Exception:  # noqa: BLE001
-        pass
+    # The menu bar now shows the customer in #lm-signed-in-user, which Dynatrace RUM captures as the user identifier.
+    if not await visible(target(page, "signed-in-user", ["#lm-signed-in-user"]), timeout=10000):
+        raise RuntimeError("login did not complete for %s" % customer.email)
+
+
+async def staff_sign_in(page: Page, base_url: str, staff: Staff) -> None:
+    """Console sign-in (no password). A returning staff member's browser is usually still signed in."""
+    signed_in = target(page, "signed-in-user", ["#lm-signed-in-user"])
+    if await visible(signed_in, timeout=3000):
+        if await signed_in.get_attribute("data-user-email") == staff.email:
+            return
+        await click(page, "staff-signout", ["[aria-label='Sign out']"], timeout=3000)
+    if not await click(page, "nav-signin", ["a:has-text('Sign in')"], timeout=3000):
+        await goto(page, base_url + "/signin")
+    await think(0.5, 1.5)
+    if not await set_value(page, "staff-select", staff.email, ["select[name=staff]"]):
+        raise RuntimeError("staff sign-in form not found")
+    if not await click(page, "staff-signin", ["button:has-text('Sign in')"]):
+        raise RuntimeError("staff sign-in button not found")
+    if not await visible(signed_in, timeout=10000):
+        raise RuntimeError("staff sign-in did not complete for %s" % staff.email)
+    await think(0.5, 2.0)
+
+
+async def staff_sign_out(page: Page) -> None:
+    if random.random() < SIGN_OUT_PROBABILITY:
+        await click(page, "staff-signout", ["[aria-label='Sign out']"], timeout=3000)
+        await think(0.5, 1.5)
 
 
 async def view_policies(page: Page) -> None:
@@ -312,6 +363,9 @@ async def request_estimate(page: Page) -> None:
 async def file_claim(page: Page) -> None:
     await navigate(page, "nav-claims", ["Claims", "File a Claim"], "/claims")
     await think(0.5, 2.0)
+    policy = target(page, "claim-policy", ["select[name=policyId]"])
+    if await visible(policy, timeout=8000) and not await policy.locator("option:not([value=''])").count():
+        return  # this customer has no policy yet (they get one once a quote request is accepted)
     await set_value(page, "claim-policy", "", ["select[name=policyId]"])
     await set_value(page, "claim-type", random.choice(["auto", "home", "health"]), ["select[name=claimType]"])
     amount = int(min(max(random.lognormvariate(7.0, 0.9), 100), 25000))
@@ -339,10 +393,11 @@ async def pay_invoice(page: Page) -> None:
         await think()
 
 
-async def portal_journey(page: Page) -> None:
+async def portal_journey(page: Page, customer: Customer) -> None:
     await goto(page, TARGET_BASE_URL + "/")
     await think()
-    await step("portal.login", login(page))
+    if not await step("portal.login", login(page, customer)):
+        return
     await step("portal.policies", view_policies(page))
     if random.random() < 0.6:
         await step("portal.quote", request_estimate(page))
@@ -356,7 +411,7 @@ async def portal_journey(page: Page) -> None:
     await step("portal.home", navigate(page, "nav-home", ["Home"], "/"))
 
 
-async def anonymous_journey(page: Page) -> None:
+async def anonymous_journey(page: Page, _: None = None) -> None:
     await goto(page, TARGET_BASE_URL + "/")
     await think(2, 6)
     await scroll_around(page)
@@ -367,9 +422,12 @@ async def anonymous_journey(page: Page) -> None:
         await think()
 
 
-async def agent_console_journey(page: Page) -> None:
+async def agent_console_journey(page: Page, agent: Staff) -> None:
     await goto(page, AGENT_CONSOLE_URL + "/")
     await think()
+    await staff_sign_in(page, AGENT_CONSOLE_URL, agent)
+    if page.url.rstrip("/") != AGENT_CONSOLE_URL:
+        await goto(page, AGENT_CONSOLE_URL + "/")
     rows = target(page, "customer-row", ["table tbody tr", "a[href*='/customers/']"])
     for _ in range(random.randint(1, 4)):
         if random.random() < 0.6:
@@ -389,6 +447,7 @@ async def agent_console_journey(page: Page) -> None:
             await think(1, 3)
         else:
             await step("agent.home", goto(page, AGENT_CONSOLE_URL + "/"))
+    await step("agent.sign_out", staff_sign_out(page))
 
 
 async def underwriter_menu(page: Page, text: str, path: str) -> None:
@@ -469,19 +528,21 @@ async def underwriter_customers(page: Page) -> None:
                    open_details(page, "customer", "Customers", "/customers", label="Manage Policy"))
 
 
-async def underwriter_journey(page: Page) -> None:
+async def underwriter_journey(page: Page, underwriter: Staff) -> None:
     """Read-only: an underwriter reviewing the book. Nothing is created or changed."""
     await goto(page, UNDERWRITER_CONSOLE_URL + "/")
     await think()
+    await staff_sign_in(page, UNDERWRITER_CONSOLE_URL, underwriter)
     sections = [("underwriter.policies", underwriter_policies),
                 ("underwriter.quote_requests", underwriter_quote_requests),
                 ("underwriter.customers", underwriter_customers)]
     random.shuffle(sections)
     for name, section in sections[:random.randint(2, 3)]:
         await step(name, section(page))
+    await step("underwriter.sign_out", staff_sign_out(page))
 
 
-JOURNEYS: Dict[str, Callable[[Page], Awaitable[None]]] = {
+JOURNEYS: Dict[str, Callable[[Page, Any], Awaitable[None]]] = {
     "portal": portal_journey,
     "anonymous": anonymous_journey,
     "agent_console": agent_console_journey,
@@ -492,20 +553,37 @@ JOURNEYS: Dict[str, Callable[[Page], Awaitable[None]]] = {
 # ------------------------------------------------------------------------------------------------
 # Workers
 # ------------------------------------------------------------------------------------------------
+def pick_user(journey: str) -> "tuple[Any, Optional[str]]":
+    """The person behind a session and their persona key (None for anonymous visitors)."""
+    if journey == "portal":
+        customer = CUSTOMERS.pick()
+        return customer, "customer:" + customer.email
+    if journey == "agent_console":
+        agent = AGENT_POPULATION.pick()
+        return agent, "agent:" + agent.email
+    if journey == "underwriter":
+        underwriter = UNDERWRITER_POPULATION.pick()
+        return underwriter, "underwriter:" + underwriter.email
+    return None, None
+
+
 async def run_session(manager: BrowserManager, playwright: Playwright, worker: int) -> None:
     names: List[str] = list(JOURNEY_WEIGHTS)
     journey = random.choices(names, weights=[JOURNEY_WEIGHTS[n] for n in names])[0]
+    user, persona = pick_user(journey)
     context: Optional[BrowserContext] = None
     started = time.monotonic()
     try:
         browser = await manager.get()
-        context = await new_context(browser, playwright)
+        context = await new_context(browser, playwright, persona)
         context.set_default_timeout(ELEMENT_TIMEOUT_MS)
         context.set_default_navigation_timeout(NAV_TIMEOUT_MS)
         page = await context.new_page()
         page.on("pageerror", lambda err: log.debug("page error: %s", err))
-        await asyncio.wait_for(JOURNEYS[journey](page), timeout=JOURNEY_TIMEOUT_SECONDS)
+        await asyncio.wait_for(JOURNEYS[journey](page, user), timeout=JOURNEY_TIMEOUT_SECONDS)
+        await save_state(context, persona)
         STATS.ok[journey] += 1
+        STATS.users[persona or "anonymous"] += 1
         STATS.last_success = time.monotonic()
         log.debug("worker %d: %s journey done in %.1fs", worker, journey, time.monotonic() - started)
     except Exception as exc:  # noqa: BLE001 - keep going no matter what
@@ -538,9 +616,11 @@ async def heartbeat(manager: BrowserManager) -> None:
         await asyncio.sleep(HEARTBEAT_SECONDS)
         try:
             log.info(
-                "heartbeat uptime=%.0fm ok=%s failed=%s step_errors=%s browser_restarts=%d connected=%s",
+                "heartbeat uptime=%.0fm ok=%s failed=%s step_errors=%s browser_restarts=%d distinct_users=%d "
+                "top_users=%s connected=%s",
                 (time.monotonic() - STATS.started) / 60.0, dict(STATS.ok), dict(STATS.failed),
-                dict(STATS.step_errors.most_common(5)), STATS.browser_restarts,
+                dict(STATS.step_errors.most_common(5)), STATS.browser_restarts, len(STATS.users) - ("anonymous" in STATS.users),
+                [u for u, _ in STATS.users.most_common(4) if u != "anonymous"][:3],
                 bool(manager.browser and manager.browser.is_connected()),
             )
             if time.monotonic() - STATS.last_success > WATCHDOG_SECONDS:
@@ -552,9 +632,11 @@ async def heartbeat(manager: BrowserManager) -> None:
 
 async def main() -> None:
     log.info(
-        "browser traffic starting: portal=%s agent=%s underwriter=%s concurrency=%d pause=%.1fs headless=%s weights=%s",
+        "browser traffic starting: portal=%s agent=%s underwriter=%s concurrency=%d pause=%.1fs headless=%s weights=%s "
+        "customers=%d agents=%d underwriters=%d persist_state=%s",
         TARGET_BASE_URL, AGENT_CONSOLE_URL, UNDERWRITER_CONSOLE_URL, BROWSER_CONCURRENCY, BROWSER_PAUSE_SECONDS, BROWSER_HEADLESS,
-        JOURNEY_WEIGHTS,
+        JOURNEY_WEIGHTS, len(CUSTOMERS.members), len(AGENT_POPULATION.members), len(UNDERWRITER_POPULATION.members),
+        PERSIST_BROWSER_STATE,
     )
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

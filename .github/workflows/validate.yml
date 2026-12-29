@@ -74,3 +74,27 @@ jobs:
         run: |
           find . -name "*.sh" -not -path "*/node_modules/*" -print0 \
             | xargs -0 shellcheck --severity=error
+
+  demo-users:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load generator user lists match the apps
+        run: |
+          # Both images ship their own copy of demo_users.py.
+          cmp load-generator/browser/demo_users.py load-generator/locust/demo_users.py
+          # The console staff rosters must match the load generator's AGENTS / UNDERWRITERS.
+          python3 - <<'PY'
+          import re, sys
+          sys.path.insert(0, "load-generator/browser")
+          import demo_users as d
+          def emails(path):
+              return re.findall(r"email: ['\"]([^'\"]+)['\"]", open(path).read())
+          ok = True
+          for path, staff in (("services/customer-management-frontend/src/staff.js", d.AGENTS),
+                              ("services/policy-management-frontend/src/staff.js", d.UNDERWRITERS)):
+              if emails(path) != [s.email for s in staff]:
+                  print("::error file=%s::staff roster differs from demo_users.py" % path)
+                  ok = False
+          sys.exit(0 if ok else 1)
+          PY

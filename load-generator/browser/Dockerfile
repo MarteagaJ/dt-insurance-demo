@@ -12,7 +12,7 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --break-system-packages -r requirements.txt
-COPY browser_traffic.py .
+COPY demo_users.py browser_traffic.py ./
 # pwuser is the non-root user provided by the Playwright image (browsers live in /ms-playwright).
 USER pwuser
 CMD ["python", "/app/browser_traffic.py"]

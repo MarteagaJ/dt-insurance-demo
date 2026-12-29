@@ -6,7 +6,7 @@ ENV PYTHONUNBUFFERED=1 \
     LOAD_SHAPE=diurnal \
     MIN_USERS=5 \
     MAX_USERS=25
-COPY --chown=locust:locust locustfile.py /home/locust/locustfile.py
+COPY --chown=locust:locust locustfile.py demo_users.py /home/locust/
 WORKDIR /home/locust
 USER locust
 EXPOSE 8089
