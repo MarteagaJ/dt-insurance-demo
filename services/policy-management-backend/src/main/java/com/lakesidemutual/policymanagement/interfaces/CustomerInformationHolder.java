@@ -11,6 +11,8 @@ import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -98,7 +100,7 @@ public class CustomerInformationHolder {
 	private void addCustomerLinks(CustomerDto customerDto) {
 		CustomerIdDto customerId = new CustomerIdDto(customerDto.getCustomerId());
 		Link selfLink = linkTo(methodOn(CustomerInformationHolder.class).getCustomer(customerId)).withSelfRel();
-		Link policiesLink = linkTo(methodOn(CustomerInformationHolder.class).getPolicies(customerId, "")).withRel("policies");
+		Link policiesLink = linkTo(methodOn(CustomerInformationHolder.class).getPolicies(customerId, "", null)).withRel("policies");
 		customerDto.add(selfLink);
 		customerDto.add(policiesLink);
 	}
@@ -160,15 +162,26 @@ public class CustomerInformationHolder {
 		return ResponseEntity.ok(customer);
 	}
 
-	@Operation(summary = "Get a customer's policies.")
+	/* Demo change: the load generators share one demo customer, whose policies grow without bound (thousands after a
+	 * few days; with expand=customer each one also costs a customer-core call), so return the newest N by default
+	 * (env LAKESIDE_POLICIES_LISTLIMIT). */
+	@Value("${lakeside.policies.list-limit:200}")
+	private int defaultPolicyListLimit;
+
+	@Operation(summary = "Get a customer's policies, newest first.")
 	@GetMapping(value = "/{customerIdDto}/policies")
 	public ResponseEntity<List<PolicyDto>> getPolicies(
 			@Parameter(description = "the customer's unique id", required = true) @PathVariable CustomerIdDto customerIdDto,
-			@Parameter(description = "a comma-separated list of the fields that should be expanded in the response", required = false) @RequestParam(value = "expand", required = false, defaultValue = "") String expand) {
+			@Parameter(description = "a comma-separated list of the fields that should be expanded in the response", required = false) @RequestParam(value = "expand", required = false, defaultValue = "") String expand,
+			@Parameter(description = "maximum number of policies to return (default: lakeside.policies.list-limit, 0 = all)")
+			@RequestParam(value = "limit", required = false) Integer limit) {
 		CustomerId customerId = new CustomerId(customerIdDto.getId());
 		logger.debug("Fetching policies for customer with id '{}' (fields='{}')", customerId.getId(), expand);
 		slowPolicyQueryProblemPattern.apply();
-		List<PolicyAggregateRoot> policies = policyRepository.findAllByCustomerIdOrderByCreationDateDesc(customerId);
+		int max = limit != null ? limit : defaultPolicyListLimit;
+		List<PolicyAggregateRoot> policies = max > 0
+				? policyRepository.findAllByCustomerIdOrderByCreationDateDesc(customerId, PageRequest.of(0, max))
+				: policyRepository.findAllByCustomerIdOrderByCreationDateDesc(customerId);
 		List<PolicyDto> policyDtos = policies.stream().map(p -> createPolicyDto(p, expand)).collect(Collectors.toList());
 		return ResponseEntity.ok(policyDtos);
 	}

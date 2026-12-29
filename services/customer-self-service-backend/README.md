@@ -88,6 +88,7 @@ Custom MBeans are accessible via the "Wallboard":
 | `CUSTOMERCORE_APIKEY` | `b318ad736c6c844b` | API key sent to Customer Core |
 | `POLICYMANAGEMENT_TCPBROKERBINDADDRESS` | `tcp://localhost:61616` | ActiveMQ broker (embedded in policy-management-backend) |
 | `RATE_LIMIT_PER_MINUTE` | `100000` | Per-client rate limit (client = first `X-Forwarded-For` address, else the remote address). Upstream used 60. |
+| `LAKESIDE_QUOTEREQUESTS_LISTLIMIT` | `200` | `GET /customers/{id}/insurance-quote-requests` and `GET /insurance-quote-requests` return only the newest N (the shared demo customer collects thousands under load; `?limit=0` returns all) |
 
 Problem pattern `selfservice.memoryLeak` (`mbPerRequest`, default 1): a Spring MVC interceptor retains `mbPerRequest` MB per
 request in a static list (capped at about 1.5 GB), which ends in GC thrashing or an OutOfMemoryError (the JVM then exits and the

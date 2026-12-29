@@ -3,6 +3,7 @@ package com.lakesidemutual.policymanagement.infrastructure;
 import java.util.List;
 
 import org.microserviceapipatterns.domaindrivendesign.Repository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.lakesidemutual.policymanagement.domain.customer.CustomerId;
@@ -20,4 +21,6 @@ public interface PolicyRepository extends JpaRepository<PolicyAggregateRoot, Pol
 	}
 
 	public List<PolicyAggregateRoot> findAllByCustomerIdOrderByCreationDateDesc(CustomerId customerId);
+
+	public List<PolicyAggregateRoot> findAllByCustomerIdOrderByCreationDateDesc(CustomerId customerId, Pageable pageable);
 }

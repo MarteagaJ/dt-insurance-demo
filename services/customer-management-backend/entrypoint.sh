@@ -4,7 +4,8 @@
 # * OneAgent (if present) instruments the JVM without any help from this script.
 # * When OTEL_AUTO_INSTRUMENTATION=true the bundled OpenTelemetry Java agent is added and the
 #   export target is resolved with the rules from docs/ARCHITECTURE.md section 6.2.
-# * JAVA_OPTS is passed to the JVM (default: container-aware heap sizing, exit on OOM).
+# * JAVA_OPTS is passed to the JVM (default: heap at 60% of the container limit, leaving room for
+#   metaspace, threads and an injected OneAgent; exit on OOM).
 #
 # The Dynatrace API token is never written to the log.
 
@@ -156,7 +157,7 @@ if [ "$(lower "${OTEL_AUTO_INSTRUMENTATION:-false}")" = "true" ]; then
 	fi
 fi
 
-JAVA_OPTS="${JAVA_OPTS:--XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError}"
+JAVA_OPTS="${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError}"
 
 # JAVA_AGENT_OPTS and JAVA_OPTS are intentionally unquoted so that they split into separate arguments.
 # shellcheck disable=SC2086

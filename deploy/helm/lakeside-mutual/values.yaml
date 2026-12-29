@@ -86,7 +86,7 @@ java:
   # Extra env for every Java service, e.g. JVM sizing. Check the service Dockerfiles first:
   # they may already use JAVA_TOOL_OPTIONS for the optional OTel Java agent.
   extraEnv: {}
-  #   JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=70"
+  #   JAVA_OPTS: "-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError"   # the entrypoint default
 
 # ---------------------------------------------------------------------------
 # Database: one PostgreSQL 16, one database per service.

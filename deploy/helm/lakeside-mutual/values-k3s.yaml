@@ -29,10 +29,12 @@ loadGenerator:
     port: 8089
 
 # One node: trim requests so everything fits on 16 GB next to OneAgent and ActiveGate.
+# The JVM heap is 60% of the limit (entrypoint default); the rest covers metaspace, threads and the injected
+# OneAgent. At 1Gi with a 75% heap the busier backends were OOMKilled every few minutes.
 customerCore:
   resources: &javaSmall
-    requests: {cpu: 100m, memory: 448Mi}
-    limits: {cpu: "1", memory: 1Gi}
+    requests: {cpu: 100m, memory: 576Mi}
+    limits: {cpu: "1", memory: 1280Mi}
 customerManagementBackend:
   resources: *javaSmall
 customerSelfServiceBackend:

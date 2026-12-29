@@ -13,6 +13,8 @@ import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.lakesidemutual.customerselfservice.domain.customer.CustomerId;
@@ -105,12 +108,23 @@ public class CustomerInformationHolder {
 		return ResponseEntity.ok(customer);
 	}
 
-	@Operation(summary = "Get a customer's insurance quote requests.")
+	/* Demo change: the load generators share one demo customer, whose quote requests grow without bound (thousands
+	 * after a few days). Loading them all exhausted the heap and the portal tab, so return the newest N by default
+	 * (env LAKESIDE_QUOTEREQUESTS_LISTLIMIT). */
+	@Value("${lakeside.quote-requests.list-limit:200}")
+	private int defaultListLimit;
+
+	@Operation(summary = "Get a customer's insurance quote requests, newest first.")
 	@PreAuthorize("isAuthenticated()")
 	@GetMapping(value = "/{customerId}/insurance-quote-requests")
 	public ResponseEntity<List<InsuranceQuoteRequestDto>> getInsuranceQuoteRequests(
-			@Parameter(description = "the customer's unique id", required = true) @PathVariable CustomerId customerId) {
-		List<InsuranceQuoteRequestAggregateRoot> insuranceQuoteRequests = insuranceQuoteRequestRepository.findByCustomerInfo_CustomerIdOrderByDateDesc(customerId);
+			@Parameter(description = "the customer's unique id", required = true) @PathVariable CustomerId customerId,
+			@Parameter(description = "maximum number of requests to return (default: lakeside.quote-requests.list-limit, 0 = all)")
+			@RequestParam(value = "limit", required = false) Integer limit) {
+		int max = limit != null ? limit : defaultListLimit;
+		List<InsuranceQuoteRequestAggregateRoot> insuranceQuoteRequests = max > 0
+				? insuranceQuoteRequestRepository.findByCustomerInfo_CustomerIdOrderByDateDesc(customerId, PageRequest.of(0, max))
+				: insuranceQuoteRequestRepository.findByCustomerInfo_CustomerIdOrderByDateDesc(customerId);
 		List<InsuranceQuoteRequestDto> insuranceQuoteRequestDtos = insuranceQuoteRequests.stream().map(InsuranceQuoteRequestDto::fromDomainObject).collect(Collectors.toList());
 		return ResponseEntity.ok(insuranceQuoteRequestDtos);
 	}

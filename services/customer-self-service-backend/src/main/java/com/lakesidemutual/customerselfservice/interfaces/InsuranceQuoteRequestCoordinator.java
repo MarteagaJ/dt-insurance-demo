@@ -12,6 +12,8 @@ import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.lakesidemutual.customerselfservice.domain.customer.CustomerId;
@@ -70,10 +73,18 @@ public class InsuranceQuoteRequestCoordinator {
 	/**
 	 * This endpoint is only used for debugging purposes.
 	 * */
-	@Operation(summary = "Get all Insurance Quote Requests.")
+	@Value("${lakeside.quote-requests.list-limit:200}")
+	private int defaultListLimit;
+
+	@Operation(summary = "Get the most recent Insurance Quote Requests, newest first.")
 	@GetMapping /* MAP: Retrieval Operation */ 
-	public ResponseEntity<List<InsuranceQuoteRequestDto>> getInsuranceQuoteRequests() {
-		List<InsuranceQuoteRequestAggregateRoot> quoteRequests = insuranceQuoteRequestRepository.findAllByOrderByDateDesc();
+	public ResponseEntity<List<InsuranceQuoteRequestDto>> getInsuranceQuoteRequests(
+			@Parameter(description = "maximum number of requests to return (default: lakeside.quote-requests.list-limit, 0 = all)")
+			@RequestParam(value = "limit", required = false) Integer limit) {
+		int max = limit != null ? limit : defaultListLimit;
+		List<InsuranceQuoteRequestAggregateRoot> quoteRequests = max > 0
+				? insuranceQuoteRequestRepository.findAllByOrderByDateDesc(PageRequest.of(0, max))
+				: insuranceQuoteRequestRepository.findAllByOrderByDateDesc();
 		List<InsuranceQuoteRequestDto> quoteRequestDtos = quoteRequests.stream().map(InsuranceQuoteRequestDto::fromDomainObject).collect(Collectors.toList());
 		return ResponseEntity.ok(quoteRequestDtos);
 	}
