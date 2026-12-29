@@ -1,0 +1,8 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.claim-to-payout"
+| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-submitted", "lakeside-mutual.claim-to-payout.claim-approved", "lakeside-mutual.claim-to-payout.claim-referred", "lakeside-mutual.claim-to-payout.payout-completed"})
+| filter isNotNull(claimId)
+| fieldsAdd stepOrder = if(event.type == "lakeside-mutual.claim-to-payout.claim-submitted", 1, else: if(event.type == "lakeside-mutual.claim-to-payout.claim-approved", 2, else: if(event.type == "lakeside-mutual.claim-to-payout.claim-referred", 2, else: 3))), stepName = if(event.type == "lakeside-mutual.claim-to-payout.claim-submitted", "1. Claim submitted", else: if(event.type == "lakeside-mutual.claim-to-payout.claim-approved", "2. Claim approved", else: if(event.type == "lakeside-mutual.claim-to-payout.claim-referred", "2. Referred for review", else: "3. Payout completed")))
+| summarize instances = countDistinctExact(claimId), by:{stepOrder, stepName}
+| sort stepOrder asc
+| fields stepName, instances

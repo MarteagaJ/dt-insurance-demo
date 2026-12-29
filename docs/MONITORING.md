@@ -15,13 +15,13 @@ Everything is configured with environment variables or Helm values. No code chan
 
 | Component | OneAgent / Operator (automatic) | OpenTelemetry (implemented here) | Other Dynatrace capabilities |
 |---|---|---|---|
-| Java services (customer-core, customer-management, customer-self-service, policy-management) | ✅ **Primary.** Spring MVC, RestTemplate, JDBC (H2/Postgres), JMS/ActiveMQ, WebSocket, JVM metrics, memory and CPU profiling, exceptions | Optional: OTel Java agent bundled in the image (`OTEL_AUTO_INSTRUMENTATION=true`). OTel API used to tag `feature_flag.key` | Business events (capture rules), log enrichment, release detection |
+| Java services (customer-core, customer-management, customer-self-service, policy-management) | ✅ **Primary.** Spring MVC, RestTemplate, JDBC (H2/Postgres), JMS/ActiveMQ, WebSocket, JVM metrics, memory and CPU profiling, exceptions | Optional: OTel Java agent bundled in the image (`OTEL_AUTO_INSTRUMENTATION=true`). OTel API used to tag `feature_flag.key` | Business events (from logs via OpenPipeline, or capture rules), log enrichment, release detection |
 | Embedded ActiveMQ (in policy-management) | ✅ JMS producer/consumer spans, broker runs inside the monitored JVM | via OTel Java agent in OTel-only mode | JMX metrics via the ActiveMQ/JMX extension |
 | risk-management-server (Node, gRPC, STOMP) | ✅ **Primary.** gRPC server, Node runtime metrics, crashes | Optional `@opentelemetry/auto-instrumentations-node` | Process crash detection (`risk.processCrash`) |
 | quote-rating-service, feature-flag-service (Node) | ✅ **Primary.** Express, outbound HTTP, event-loop and CPU | ✅ Custom metrics `quotes.generated`, `quotes.premium`; optional auto-instrumentation; quote business fields on spans and logs | |
 | fraud-detection-service (.NET 8) | ✅ **Primary.** ASP.NET Core, HttpClient, CLR metrics, exceptions | ✅ Custom metrics `fraud.score`, `fraud.decisions`; optional OTel tracing | |
 | claims-service (Python / FastAPI) | ⚠️ Process and container metrics only; **no automatic code-level tracing for Python** | ✅ **Required and implemented**: traces (FastAPI, httpx, SQLAlchemy), metrics, logs (with claim business fields) | |
-| billing-service, payment-gateway-mock (Go) | ⚠️ Possible (binaries are dynamically linked and unstripped so OneAgent can inject), but OTel is the designed primary source | ✅ **Implemented**: traces (`otelhttp`), metrics, logs (`otelslog`), bizevents | Third-party latency/failure analysis |
+| billing-service, payment-gateway-mock (Go) | ⚠️ Possible (binaries are dynamically linked and unstripped so OneAgent can inject), but OTel is the designed primary source | ✅ **Implemented**: traces (`otelhttp`), metrics, logs (`otelslog`) with business fields | Third-party latency/failure analysis |
 | Frontends (React/Vue served by nginx) and web-gateway (nginx) | ✅ nginx module: server-side spans and **automatic RUM JavaScript injection** | — (browser OTel not used) | RUM / Experience: user sessions, JS errors, Core Web Vitals, Session Replay |
 | PostgreSQL | ⚠️ Process and container metrics; DB statements show up from the calling services' spans | — | **PostgreSQL extension** (via ActiveGate) for DB-side metrics |
 | Kubernetes (EKS / k3s) | ✅ Operator + ActiveGate `kubernetes-monitoring`: workloads, pods, events, restarts, OOMKills | Optional Dynatrace OTel Collector with `k8sattributes` | KSPM, Kubernetes app |
@@ -118,15 +118,12 @@ request attributes, allow-list `feature_flag.key` under *Settings → Server-sid
 **OTel-only mode:** the image ships `/otel/opentelemetry-javaagent.jar`. With `OTEL_AUTO_INSTRUMENTATION=true` the entrypoint applies the
 resolution rules from §2 and starts the JVM with `-javaagent`. Don't combine it with OneAgent injection on the same pod.
 
-**Business events (no code, OneAgent capture rules):** go to *Settings → Business Analytics → OneAgent → Business event sources* and add rules on
-`customer-self-service-backend`:
-
-| Event type | Trigger | Data to extract |
-|---|---|---|
-| `com.lakesidemutual.quote.requested` | Request path starts with `/insurance-quote-requests`, method `POST` | Request body: `insuranceOptions.insuranceType`, `insuranceOptions.deductible.amount`, `customerInfo.customerId` |
-| `com.lakesidemutual.quote.decision` | Request path starts with `/insurance-quote-requests/`, method `PATCH` | Request body: `status` (QUOTE_ACCEPTED or QUOTE_REJECTED), and the path parameter id |
-
-Combined with the API-sent events from §4.5-4.7, this gives you a full quote → policy → payment → claim funnel in Business Flow.
+**Business events:** the three business flows (Quote-to-Policy, Claim-to-Payout, Premium collection) are captured by Dynatrace
+from the services' log lines and spans, through OpenPipeline. The Java services' part of Quote-to-Policy comes from their
+log lines (`Automatic quote: ... rated request N ...`, `The insurance quote for request N has been accepted`, `Policy P issued
+for insurance quote request N ...`). The configuration, Business Flows and dashboards are in
+[business-observability/](../business-observability/README.md). OneAgent HTTP capture rules are a fourth option for steps
+that are only visible in a request body.
 
 **Release detection:** `DT_RELEASE_VERSION` (from `APP_VERSION`), `DT_RELEASE_PRODUCT=lakeside-mutual` and `DT_RELEASE_STAGE` are set by
 compose and Helm, so *Releases* shows each version, and a version bump shows up as a deployment.
@@ -329,10 +326,10 @@ fetch logs
 | filter k8s.namespace.name == "lakeside-mutual" and loglevel == "ERROR"
 | fields timestamp, k8s.workload.name, content, trace_id
 
-// Business events funnel
+// Business events per flow step (captured by Dynatrace, see business-observability/)
 fetch bizevents
-| filter startsWith(event.type, "com.lakesidemutual.")
-| summarize count(), by: {event.type}
+| filter startsWith(event.provider, "lakeside-mutual.")
+| summarize count(), by: {event.provider, event.type}
 
 // Feature-flag change events sent by the control panel
 fetch events
@@ -346,9 +343,9 @@ fetch events
 
 | Story | Flag(s) | What to show |
 |---|---|---|
-| "Claims portal is failing" | `claims.errorRate` | Davis problem on an OTel-only Python service, the failed span with exception, the flag-change event as root-cause context, business impact from `claim.submitted` bizevents |
+| "Claims portal is failing" | `claims.errorRate` | Davis problem on an OTel-only Python service, the failed span with exception, the flag-change event as root-cause context, business impact on the Claim-to-Payout flow (claims submitted but not paid) |
 | "Quotes are slow on Monday morning" | `quote.cpuSpike` | Response-time problem, CPU hotspot down to the function, RUM user actions affected on the portal |
-| "Payments vendor is down" | `billing.gatewayFailures` / `billing.gatewayLatency` | Third-party dependency in the service flow, revenue impact via `payment.completed`, Go OTel traces joined to Python and Java |
+| "Payments vendor is down" | `billing.gatewayFailures` / `billing.gatewayLatency` | Third-party dependency in the service flow, revenue impact in the Premium collection flow (`payment-failed` events, premium not collected), Go OTel traces joined to Python and Java |
 | "Database meltdown" | `customercore.connectionPoolExhaustion` + `policy.slowQuery` | Cascading failures across the Java services, slow SQL, Postgres extension metrics |
 | "Memory leak after release 1.1" | `selfservice.memoryLeak` (+ bump `APP_VERSION`) | Release detection, heap growth, GC suspension, OOMKill / restart events |
 | "Underwriting queue backlog" | `policy.messagingBacklog` | Async JMS trace across services, growing quote turnaround |

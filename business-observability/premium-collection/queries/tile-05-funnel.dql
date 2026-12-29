@@ -1,0 +1,8 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection"
+| filter in(event.type, {"lakeside-mutual.premium-collection.invoice-issued", "lakeside-mutual.premium-collection.payment-completed"})
+| filter isNotNull(invoiceId)
+| fieldsAdd stepOrder = if(event.type == "lakeside-mutual.premium-collection.invoice-issued", 1, else: 2), stepName = if(event.type == "lakeside-mutual.premium-collection.invoice-issued", "1. Invoice issued", else: "2. Payment completed")
+| summarize instances = countDistinctExact(invoiceId), by:{stepOrder, stepName}
+| sort stepOrder asc
+| fields stepName, instances

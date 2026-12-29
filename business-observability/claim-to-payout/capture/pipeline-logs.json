@@ -1,0 +1,336 @@
+{
+  "schemaId": "builtin:openpipeline.logs.pipelines",
+  "scope": "environment",
+  "value": {
+    "customId": "pipeline_lakeside_claim_to_payout_bizevents",
+    "displayName": "[lakeside-mutual] Claim-to-Payout business events (logs)",
+    "metadataList": [],
+    "processing": {
+      "processors": [
+        {
+          "type": "dql",
+          "id": "processor_claim-to-payout_parse_claim_decided",
+          "description": "Business fields from the JSON 'claim decided' log line",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"decided\")",
+          "dql": {
+            "script": "parse content, \"JSON:j\"\n| fieldsAdd claim.id = toString(j[`claim.id`]), claim.type = toString(j[`claim.type`]), claim.amount = toDouble(j[`claim.amount`]), claim.status = toString(j[`claim.status`]), claim.reason = toString(j[`claim.reason`]), claim.fraud_score = toDouble(j[`claim.fraud_score`]), claim.processing_ms = toDouble(j[`claim.processing_ms`])\n| fieldsRemove j"
+          }
+        },
+        {
+          "type": "dql",
+          "id": "processor_claim-to-payout_parse_payout",
+          "description": "Business fields from the JSON 'payout' log line",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"payout\")",
+          "dql": {
+            "script": "parse content, \"JSON:j\"\n| fieldsAdd claim.id = toString(j[`claim.id`]), payout.id = toString(j[`payout.id`]), payout.amount = toDouble(j[`amount`]), payout.currency = toString(j[`currency`]), customer.id = toString(j[`customer.id`]), payout.error = toString(j[`error`])\n| fieldsRemove j"
+          }
+        }
+      ]
+    },
+    "dataExtraction": {
+      "processors": [
+        {
+          "type": "bizevent",
+          "id": "processor_claim-to-payout_claim-approved",
+          "description": "lakeside-mutual.claim-to-payout.claim-approved",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"decided\") and claim.status == \"approved\"",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout.claim-approved"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.id",
+                  "destinationFieldName": "claimId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.type",
+                  "destinationFieldName": "claimType"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.amount",
+                  "destinationFieldName": "claimAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.fraud_score",
+                  "destinationFieldName": "fraudScore"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.reason",
+                  "destinationFieldName": "decisionReason"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.processing_ms",
+                  "destinationFieldName": "processingMs"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "claim-approved"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_claim-to-payout_claim-referred",
+          "description": "lakeside-mutual.claim-to-payout.claim-referred",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"decided\") and claim.status == \"review\"",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout.claim-referred"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.id",
+                  "destinationFieldName": "claimId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.type",
+                  "destinationFieldName": "claimType"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.amount",
+                  "destinationFieldName": "claimAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.fraud_score",
+                  "destinationFieldName": "fraudScore"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.reason",
+                  "destinationFieldName": "decisionReason"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.processing_ms",
+                  "destinationFieldName": "processingMs"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "claim-referred"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_claim-to-payout_claim-rejected",
+          "description": "lakeside-mutual.claim-to-payout.claim-rejected",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"decided\") and claim.status == \"rejected\"",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout.claim-rejected"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.id",
+                  "destinationFieldName": "claimId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.type",
+                  "destinationFieldName": "claimType"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.amount",
+                  "destinationFieldName": "claimAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.fraud_score",
+                  "destinationFieldName": "fraudScore"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.reason",
+                  "destinationFieldName": "decisionReason"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.processing_ms",
+                  "destinationFieldName": "processingMs"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "claim-rejected"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_claim-to-payout_payout-completed",
+          "description": "lakeside-mutual.claim-to-payout.payout-completed",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"payout completed\") and isNotNull(claim.id)",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout.payout-completed"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.id",
+                  "destinationFieldName": "claimId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payout.id",
+                  "destinationFieldName": "payoutId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payout.amount",
+                  "destinationFieldName": "payoutAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payout.currency",
+                  "destinationFieldName": "currency"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "customer.id",
+                  "destinationFieldName": "customerId"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "payout-completed"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_claim-to-payout_payout-failed",
+          "description": "lakeside-mutual.claim-to-payout.payout-failed",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"payout failed at the payment gateway\") and isNotNull(claim.id)",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout.payout-failed"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.id",
+                  "destinationFieldName": "claimId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payout.id",
+                  "destinationFieldName": "payoutId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payout.amount",
+                  "destinationFieldName": "payoutAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payout.currency",
+                  "destinationFieldName": "currency"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payout.error",
+                  "destinationFieldName": "error"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "payout-failed"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "metricExtraction": {
+      "processors": []
+    },
+    "davis": {
+      "processors": []
+    },
+    "costAllocation": {
+      "processors": []
+    },
+    "productAllocation": {
+      "processors": []
+    },
+    "securityContext": {
+      "processors": []
+    },
+    "smartscapeNodeExtraction": {
+      "processors": []
+    },
+    "smartscapeEdgeExtraction": {
+      "processors": []
+    },
+    "storage": {
+      "processors": []
+    }
+  }
+}

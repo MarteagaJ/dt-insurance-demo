@@ -63,8 +63,10 @@ git-ignored `backup/` folder.
 ## Applying
 
 ```bash
-# 1. server-side schema validation for a new settings object (writes nothing)
-dtctl create settings -f <file> --context <ctx> --validate-only
+# 1. server-side schema validation for a new settings object (writes nothing). It takes the bare value,
+#    plus the schema and scope; it validates as a create, so an object that already exists fails on
+#    unique fields such as a pipeline's customId - skip this step for updates
+jq '.value' <file> | dtctl create settings -f - --schema <schemaId> --scope <scope> --context <ctx> --validate-only
 
 # 2. parse + intent check (client-side only)
 python3 scripts/artifact_ids.py stamp <file> | dtctl apply -f - --context <ctx> --dry-run --agent

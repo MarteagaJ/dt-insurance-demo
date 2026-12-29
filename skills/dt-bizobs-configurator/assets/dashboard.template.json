@@ -24,7 +24,7 @@
       "2": {
         "type": "data",
         "title": "Completion rate",
-        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>)\n| summarize {reachedEnd = countIf(event.type == \"<LAST_TYPE>\") > 0}, by:{<CORRELATION_FIELD>}\n| summarize {started = count(), completed = countIf(reachedEnd == true)}\n| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)\n| fields completionRate",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>)\n| summarize {began = countIf(event.type == \"<FIRST_TYPE>\") > 0, reachedEnd = countIf(event.type == \"<LAST_TYPE>\") > 0}, by:{<CORRELATION_FIELD>}\n| filter began == true\n| summarize {started = count(), completed = countIf(reachedEnd == true)}\n| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)\n| fields completionRate",
         "visualization": "singleValue",
         "visualizationSettings": {
           "singleValue": { "recordField": "completionRate", "label": "Completed", "colorThresholdTarget": "value", "isIconVisible": true },
@@ -121,7 +121,7 @@
       "10": {
         "type": "data",
         "title": "By <SEGMENT_FIELD>",
-        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>) and isNotNull(<SEGMENT_FIELD>)\n| summarize {segment = takeFirst(<SEGMENT_FIELD>), reachedEnd = countIf(event.type == \"<LAST_TYPE>\") > 0, kpiPerInstance = takeFirst(toDouble(<KPI_FIELD>))}, by:{<CORRELATION_FIELD>}\n| summarize {instances = count(), completed = countIf(reachedEnd == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}\n| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)\n| sort kpiTotal desc\n| limit 25",
+        "query": "fetch bizevents\n| filter event.provider == \"<EVENT_PROVIDER>\"\n| filter in(event.type, {<ALL_TYPES>})\n| filter isNotNull(<CORRELATION_FIELD>) and isNotNull(<SEGMENT_FIELD>)\n| summarize {segment = takeFirst(<SEGMENT_FIELD>), reachedEnd = countIf(event.type == \"<LAST_TYPE>\") > 0, kpiPerInstance = takeFirst(toDouble(if(event.type == \"<KPI_EVENT_TYPE>\", <KPI_FIELD>)))}, by:{<CORRELATION_FIELD>}\n| summarize {instances = count(), completed = countIf(reachedEnd == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}\n| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)\n| sort kpiTotal desc\n| limit 25",
         "visualization": "table",
         "visualizationSettings": {},
         "querySettings": {}

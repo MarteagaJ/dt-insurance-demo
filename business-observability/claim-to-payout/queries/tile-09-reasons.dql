@@ -1,0 +1,7 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.claim-to-payout"
+| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-rejected", "lakeside-mutual.claim-to-payout.payout-failed"})
+| fieldsAdd outcome = splitString(event.type, ".")[-1], reason = coalesce(decisionReason, error, "unspecified")
+| summarize failures = countDistinctExact(claimId), by:{outcome, reason}
+| sort failures desc
+| limit 20

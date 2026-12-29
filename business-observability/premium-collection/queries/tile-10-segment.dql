@@ -1,0 +1,10 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection"
+| filter in(event.type, {"lakeside-mutual.premium-collection.invoice-issued", "lakeside-mutual.premium-collection.payment-completed", "lakeside-mutual.premium-collection.payment-failed"})
+| filter isNotNull(invoiceId)
+| summarize {segment = takeFirst(paymentMethod), began = countIf(event.type == "lakeside-mutual.premium-collection.invoice-issued") > 0, reachedEnd = countIf(event.type == "lakeside-mutual.premium-collection.payment-completed") > 0, kpiPerInstance = takeFirst(toDouble(if(event.type == "lakeside-mutual.premium-collection.payment-completed", paymentAmount)))}, by:{invoiceId}
+| filter began == true and isNotNull(segment)
+| summarize {instances = count(), completed = countIf(reachedEnd == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}
+| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)
+| sort kpiTotal desc
+| limit 25

@@ -75,6 +75,11 @@ fetch bizevents
 Instances started near the right edge of the window have not had time to finish, so a short
 timeframe reads low. Say this in the markdown header.
 
+Count only instances whose **first step** is in the timeframe. When the process runs longer than the
+timeframe (invoices paid days later), instances that started before the window still show their last
+step inside it and would push the rate up. Add `began = countIf(event.type == "<FIRST_TYPE>") > 0` to the
+per-instance `summarize` and `| filter began == true` after it. Do the same in Tiles 6, 7, 9 and 10.
+
 ## Tile 3 - Funnel by step
 
 `categoricalBarChart` (horizontal), x = `instances`, y = `stepName`.
@@ -220,6 +225,10 @@ fetch bizevents
 | limit 25
 ```
 
+Take the KPI from the event type that carries it, `takeFirst(toDouble(if(event.type == "<KPI_EVENT_TYPE>",
+<KPI>)))`, when the same field also appears on an earlier step (a quoted premium before the bound premium);
+otherwise the segment total counts instances that never completed.
+
 `takeFirst(<SEGMENT>)` inside the per-instance rollup is deliberate: it pins the segment to the
 instance so an instance is counted once, even if the field appears on several steps.
 
@@ -342,6 +351,8 @@ Follow the mandatory order in `dt-app-dashboards` `references/create-update.md`.
    dashboard file. That was not observed with dtctl 0.34, but if it happens to the artifact, the
    session's record of the dashboard is gone. The copy makes the behavior irrelevant. Add
    `--share-environment read` only if the user asks for it; the dashboard is private by default.
-   Stamp `result.id` into `dashboard.json` as a top-level `"id"`, and confirm a re-apply dry-run
-   reports `updated` (`apply-and-rollback.md`, "Stamp the object ID into the file yourself").
+   Better still, deploy from stdin, which never touches the file and also fills in the recorded ID on a
+   re-apply: `python3 scripts/artifact_ids.py stamp <dashboard.json> | dtctl apply -f - --context <ctx> --agent`.
+   Record `result.id` with `artifact_ids.py record` (never in `dashboard.json`), and confirm a re-apply
+   dry-run reports `updated` (`apply-and-rollback.md`, "Record the object ID, outside the committed file").
 4. Report the URL, and state which tiles were empty at deploy time and why.

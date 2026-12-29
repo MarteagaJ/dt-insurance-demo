@@ -1,0 +1,323 @@
+{
+  "schemaId": "builtin:openpipeline.logs.pipelines",
+  "scope": "environment",
+  "value": {
+    "customId": "pipeline_lakeside_quote_to_policy_bizevents",
+    "displayName": "[lakeside-mutual] Quote-to-Policy business events",
+    "metadataList": [],
+    "processing": {
+      "processors": [
+        {
+          "type": "dql",
+          "id": "processor_quote-to-policy_parse_requested",
+          "description": "Quote request ID from 'The insurance quote request N has been accepted.'",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"The insurance quote request\") and matchesPhrase(content, \"has been accepted\")",
+          "dql": {
+            "script": "parse content, \"LD 'The insurance quote request ' LONG:quote.request_id ' has been accepted'\""
+          }
+        },
+        {
+          "type": "dql",
+          "id": "processor_quote-to-policy_parse_offered",
+          "description": "Quote request, product, premium and quote ID from the automatic quote line",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"quote-rating-service rated request\")",
+          "dql": {
+            "script": "parse content, \"LD 'rated request ' LONG:quote.request_id ' (' LD:quote.product ') at ' DOUBLE:quote.monthly_premium ' ' WORD:quote.currency ' per month (quoteId=' LD:quote.id ')'\""
+          }
+        },
+        {
+          "type": "dql",
+          "id": "processor_quote-to-policy_parse_decided",
+          "description": "Quote request ID and decision from the customer decision line",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"The insurance quote for request\")",
+          "dql": {
+            "script": "parse content, \"LD 'The insurance quote for request ' LONG:quote.request_id ' has been ' WORD:quote.decision\""
+          }
+        },
+        {
+          "type": "dql",
+          "id": "processor_quote-to-policy_parse_expired",
+          "description": "Quote request ID from the quote expiry line",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"insurance quote request\") and matchesPhrase(content, \"has expired\")",
+          "dql": {
+            "script": "parse content, \"LD 'insurance quote request ' LONG:quote.request_id ' has expired'\""
+          }
+        },
+        {
+          "type": "dql",
+          "id": "processor_quote-to-policy_parse_issued",
+          "description": "Policy, quote request, customer and premium from the policy issued line",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"issued for insurance quote request\")",
+          "dql": {
+            "script": "parse content, \"LD 'Policy ' LD:policy.id ' issued for insurance quote request ' LONG:quote.request_id ' (customer ' LD:customer.id ', premium ' DOUBLE:quote.monthly_premium ' ' WORD:quote.currency ' per month)'\""
+          }
+        }
+      ]
+    },
+    "dataExtraction": {
+      "processors": [
+        {
+          "type": "bizevent",
+          "id": "processor_quote-to-policy_quote-requested",
+          "description": "lakeside-mutual.quote-to-policy.quote-requested",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"The insurance quote request\") and matchesPhrase(content, \"has been accepted\") and isNotNull(quote.request_id)",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy.quote-requested"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.request_id",
+                  "destinationFieldName": "quoteRequestId"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "quote-requested"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_quote-to-policy_quote-offered",
+          "description": "lakeside-mutual.quote-to-policy.quote-offered",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"quote-rating-service rated request\") and isNotNull(quote.request_id)",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy.quote-offered"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.request_id",
+                  "destinationFieldName": "quoteRequestId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.id",
+                  "destinationFieldName": "quoteId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.product",
+                  "destinationFieldName": "product"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.monthly_premium",
+                  "destinationFieldName": "monthlyPremium"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.currency",
+                  "destinationFieldName": "currency"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "quote-offered"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_quote-to-policy_quote-accepted",
+          "description": "lakeside-mutual.quote-to-policy.quote-accepted",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"The insurance quote for request\") and quote.decision == \"accepted\"",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy.quote-accepted"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.request_id",
+                  "destinationFieldName": "quoteRequestId"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "quote-accepted"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_quote-to-policy_quote-rejected",
+          "description": "lakeside-mutual.quote-to-policy.quote-rejected",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"The insurance quote for request\") and quote.decision == \"rejected\"",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy.quote-rejected"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.request_id",
+                  "destinationFieldName": "quoteRequestId"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "quote-rejected"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_quote-to-policy_quote-expired",
+          "description": "lakeside-mutual.quote-to-policy.quote-expired",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"insurance quote request\") and matchesPhrase(content, \"has expired\") and isNotNull(quote.request_id)",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy.quote-expired"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.request_id",
+                  "destinationFieldName": "quoteRequestId"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "quote-expired"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_quote-to-policy_policy-issued",
+          "description": "lakeside-mutual.quote-to-policy.policy-issued",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"issued for insurance quote request\") and isNotNull(quote.request_id)",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.quote-to-policy.policy-issued"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.request_id",
+                  "destinationFieldName": "quoteRequestId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "policy.id",
+                  "destinationFieldName": "policyId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "customer.id",
+                  "destinationFieldName": "customerId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.monthly_premium",
+                  "destinationFieldName": "monthlyPremium"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.currency",
+                  "destinationFieldName": "currency"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "policy-issued"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "metricExtraction": {
+      "processors": []
+    },
+    "davis": {
+      "processors": []
+    },
+    "costAllocation": {
+      "processors": []
+    },
+    "productAllocation": {
+      "processors": []
+    },
+    "securityContext": {
+      "processors": []
+    },
+    "smartscapeNodeExtraction": {
+      "processors": []
+    },
+    "smartscapeEdgeExtraction": {
+      "processors": []
+    },
+    "storage": {
+      "processors": []
+    }
+  }
+}

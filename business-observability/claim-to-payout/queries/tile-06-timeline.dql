@@ -1,0 +1,5 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.claim-to-payout"
+| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-submitted", "lakeside-mutual.claim-to-payout.payout-completed"})
+| filter isNotNull(claimId)
+| makeTimeseries {started = countDistinctExact(if(event.type == "lakeside-mutual.claim-to-payout.claim-submitted", claimId)), completed = countDistinctExact(if(event.type == "lakeside-mutual.claim-to-payout.payout-completed", claimId))}

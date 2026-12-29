@@ -1,0 +1,4 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection" and event.type == "lakeside-mutual.premium-collection.invoice-issued"
+| filter isNotNull(invoiceId)
+| summarize started = countDistinctExact(invoiceId)

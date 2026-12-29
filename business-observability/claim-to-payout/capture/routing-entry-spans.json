@@ -1,0 +1,7 @@
+{
+  "dataType": "spans",
+  "description": "[lakeside-mutual] claims.process spans to the Claim-to-Payout business event pipeline",
+  "matcher": "k8s.namespace.name == \"lakeside-mutual\" and dt.openpipeline.source == \"oneagent\" and span.name == \"claims.process\"",
+  "pipelineId": "<objectId of capture/pipeline-spans.json>",
+  "position": "appended last"
+}

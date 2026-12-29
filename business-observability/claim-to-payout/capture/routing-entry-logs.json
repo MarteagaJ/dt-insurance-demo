@@ -1,0 +1,7 @@
+{
+  "dataType": "logs",
+  "description": "[lakeside-mutual] Claim-to-Payout step log lines to the business event pipeline",
+  "matcher": "k8s.namespace.name == \"lakeside-mutual\" and dt.openpipeline.source == \"oneagent\" and ((k8s.container.name == \"claims-service\" and matchesPhrase(content, \"decided\")) or (k8s.container.name == \"billing-service\" and matchesPhrase(content, \"payout\")))",
+  "pipelineId": "<objectId of capture/pipeline-logs.json>",
+  "position": "appended last"
+}

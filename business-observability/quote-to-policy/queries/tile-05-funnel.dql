@@ -1,0 +1,8 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.quote-requested", "lakeside-mutual.quote-to-policy.quote-offered", "lakeside-mutual.quote-to-policy.quote-accepted", "lakeside-mutual.quote-to-policy.policy-issued"})
+| filter isNotNull(quoteRequestId)
+| fieldsAdd stepOrder = if(event.type == "lakeside-mutual.quote-to-policy.quote-requested", 1, else: if(event.type == "lakeside-mutual.quote-to-policy.quote-offered", 2, else: if(event.type == "lakeside-mutual.quote-to-policy.quote-accepted", 3, else: 4))), stepName = if(event.type == "lakeside-mutual.quote-to-policy.quote-requested", "1. Quote requested", else: if(event.type == "lakeside-mutual.quote-to-policy.quote-offered", "2. Quote offered", else: if(event.type == "lakeside-mutual.quote-to-policy.quote-accepted", "3. Quote accepted", else: "4. Policy issued")))
+| summarize instances = countDistinctExact(quoteRequestId), by:{stepOrder, stepName}
+| sort stepOrder asc
+| fields stepName, instances

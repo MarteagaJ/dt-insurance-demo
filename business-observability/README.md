@@ -21,6 +21,40 @@ property capture can read. See [ARCHITECTURE.md §6.5](../docs/ARCHITECTURE.md) 
 The configuration is designed and applied with the
 [dt-bizobs-configurator](../skills/dt-bizobs-configurator/SKILL.md) skill.
 
+## Flows
+
+| Flow | Correlation | Steps (capture method) | KPI | Dashboard |
+|---|---|---|---|---|
+| [Quote-to-Policy](quote-to-policy/design.md) | `quoteRequestId` | quote requested, quote offered, quote accepted / rejected / expired, policy issued (logs: customer-self-service-backend, policy-management-backend) | Premium bound (CHF per month) | `[lakeside-mutual] Quote-to-Policy - Business Observability` |
+| [Claim-to-Payout](claim-to-payout/design.md) | `claimId` | claim submitted (spans: `claims.process`), claim approved / referred / rejected (logs: claims-service), payout completed / failed (logs: billing-service) | Claims paid (CHF) | `[lakeside-mutual] Claim-to-Payout - Business Observability` |
+| [Premium collection](premium-collection/design.md) | `invoiceId` | invoice issued, payment completed / failed (logs: billing-service) | Premium collected (CHF) | `[lakeside-mutual] Premium collection - Business Observability` |
+
+`executive-overview/dashboard.json` is the **`[lakeside-mutual] Business overview`** dashboard: premium bound, claims paid and
+premium collected side by side, with quote conversion, claims approval and gateway failures.
+
+Event providers are `lakeside-mutual.<flow>` and event types `lakeside-mutual.<flow>.<step>`. The Business Flows are named
+`[lakeside-mutual] <Flow>`. Each flow has its own OpenPipeline pipeline per data type (`[lakeside-mutual] <Flow> business
+events`) and a routing entry appended at the end of the logs (and, for claims, spans) routing table that claims only the step
+log lines (spans), so other records keep their routes.
+
+None of the flows uses RUM user events yet: every step is a backend action, and the Locust load generator calls the APIs without
+a browser, so a browser step would undercount. The skill supports user-event steps when a flow needs one.
+
+To check what arrives:
+
+```text
+fetch bizevents
+| filter startsWith(event.provider, "lakeside-mutual.")
+| summarize count(), by:{event.provider, event.type}
+```
+
+## Applying to another tenant
+
+Run the [dt-bizobs-configurator](../skills/dt-bizobs-configurator/SKILL.md) skill's apply steps against the files here, in order:
+pipelines (`capture/pipeline-*.json`), routing entries (`capture/routing-entry-*.json`, appended with
+`scripts/op_route_append.py`), Business Flows (`business-flow.json`), dashboards (`dashboard.json`). Each `design.md` holds
+the reasoning, the evidence and the checks.
+
 ## Layout
 
 One folder per business flow:
@@ -30,8 +64,10 @@ business-observability/
   <flow-slug>/
     design.md          # steps, event types, capture method and evidence per step, KPIs
     capture/           # settings values (capture rules, pipelines, routing entries) as applied
+    queries/           # the DQL behind each dashboard tile, as validated
     business-flow.json # Business Flow definition
     dashboard.json     # stakeholder dashboard
+  executive-overview/  # cross-flow dashboard
 ```
 
 Files are committed with tenant object IDs, scopes and owners removed, so they can be applied to any tenant.

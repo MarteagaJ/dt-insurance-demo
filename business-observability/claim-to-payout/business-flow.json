@@ -1,0 +1,101 @@
+{
+  "schemaId": "app:dynatrace.biz.flow:biz-flow-settings",
+  "scope": "environment",
+  "value": {
+    "name": "[lakeside-mutual] Claim-to-Payout",
+    "description": "Claims submitted by customers through the automated fraud assessment and decision to the payout.",
+    "analysisType": "fulfillment",
+    "analysisCustomLabel": "Claims paid",
+    "analysisUnit": "claims",
+    "correlationID": "claimId",
+    "kpi": "payoutAmount",
+    "kpiLabel": "Claims paid",
+    "kpiUnit": "CHF",
+    "kpiCalculation": "sum",
+    "kpiEvent": {
+      "name": "lakeside-mutual.claim-to-payout.payout-completed",
+      "provider": "lakeside-mutual.claim-to-payout"
+    },
+    "priority": "high",
+    "bizeventBuckets": [],
+    "isSmartscapeTopologyEnabled": false,
+    "isDefaultQueryLimitIgnored": false,
+    "steps": [
+      {
+        "id": "9b6a3a96-9bd4-4a71-81ed-29aee1c9071a",
+        "name": "Claim submitted",
+        "isRoot": true,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.claim-submitted",
+            "name": "lakeside-mutual.claim-to-payout.claim-submitted",
+            "provider": "lakeside-mutual.claim-to-payout",
+            "isError": false,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "d5d2a31b-f0a4-471e-ac6d-0e51d5d6058a",
+        "name": "Claim decision",
+        "isRoot": false,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.claim-approved",
+            "name": "lakeside-mutual.claim-to-payout.claim-approved",
+            "provider": "lakeside-mutual.claim-to-payout",
+            "isError": false,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.claim-referred",
+            "name": "lakeside-mutual.claim-to-payout.claim-referred",
+            "provider": "lakeside-mutual.claim-to-payout",
+            "isError": false,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.claim-rejected",
+            "name": "lakeside-mutual.claim-to-payout.claim-rejected",
+            "provider": "lakeside-mutual.claim-to-payout",
+            "isError": true,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "f0aad836-b82e-4578-b4ec-6e1062940778",
+        "name": "Payout",
+        "isRoot": false,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.payout-completed",
+            "name": "lakeside-mutual.claim-to-payout.payout-completed",
+            "provider": "lakeside-mutual.claim-to-payout",
+            "isError": false,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.payout-failed",
+            "name": "lakeside-mutual.claim-to-payout.payout-failed",
+            "provider": "lakeside-mutual.claim-to-payout",
+            "isError": true,
+            "isDisabled": false
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "9b6a3a96-9bd4-4a71-81ed-29aee1c9071a__d5d2a31b-f0a4-471e-ac6d-0e51d5d6058a",
+        "source": "9b6a3a96-9bd4-4a71-81ed-29aee1c9071a",
+        "target": "d5d2a31b-f0a4-471e-ac6d-0e51d5d6058a"
+      },
+      {
+        "id": "d5d2a31b-f0a4-471e-ac6d-0e51d5d6058a__f0aad836-b82e-4578-b4ec-6e1062940778",
+        "source": "d5d2a31b-f0a4-471e-ac6d-0e51d5d6058a",
+        "target": "f0aad836-b82e-4578-b4ec-6e1062940778"
+      }
+    ]
+  }
+}

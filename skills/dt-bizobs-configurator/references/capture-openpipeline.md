@@ -144,15 +144,31 @@ record under flat names:
   "id": "processor_<slug>_parse_json",
   "description": "Parse JSON log content for business fields",
   "enabled": true,
-  "matcher": "startsWith(content, \"{\")",
+  "matcher": "matchesValue(content, \"{*\")",
   "dql": { "script": "parse content, \"JSON:j\"\n| fieldsAdd claim.id = j[\"claim.id\"], claim.status = j[\"claim.status\"], claim.amount = toDouble(j[\"claim.amount\"])\n| fieldsRemove j" }
 }
 ```
 
 Keep the field list explicit (design rule 4) and remove the parsed object afterwards. Convert numeric
-KPI fields with `toDouble()` so the dashboard can sum them. Validate the whole pipeline with
-`dtctl create settings --validate-only` before the first apply: the DQL in a processor is only checked
-server-side.
+KPI fields with `toDouble()` so the dashboard can sum them, and identifiers with `toString()`. Validate the
+whole pipeline before the first apply (`apply-and-rollback.md`, "Applying", step 1): matchers and processor
+DQL are only checked server-side.
+
+Matchers are a restricted DQL subset. `startsWith()` is not enabled in a matcher (the validation reports
+"The function `startsWith()` isn't enabled"); use `matchesValue(content, "{*")` for a prefix test.
+`matchesPhrase`, `matchesValue`, `==`, `in()`, `isNotNull()` and `and`/`or` work.
+
+Validation does not run the DQL. Before applying, run each `processing` script and each `bizevent`
+matcher as a query over recent records (`fetch logs | filter <route matcher> | filter <processor matcher>
+| <script> | filter <bizevent matcher> | summarize count(), countDistinct(<key>)`), and expect one record per
+business key for every step that has traffic. That catches a pattern that never matches, and a "missing"
+field that is really an empty string (filter it with `<field> != ""`).
+
+When the message text itself carries the key (a plain-text log line), parse it straight from `content`
+with a per-step processor whose matcher pins the phrase, instead of parsing JSON:
+`parse content, "LD 'rated request ' LONG:quote.request_id ' (' LD:quote.product ') at ' DOUBLE:quote.monthly_premium"`.
+Use one processor per message shape: a `parse` whose pattern does not match sets its fields to null,
+so two parses of the same field in one script overwrite each other.
 
 Then the `bizevent` matcher can use the parsed fields (`claim.status == "approved"`) rather than a
 phrase in `content`, which is both tighter and cheaper.

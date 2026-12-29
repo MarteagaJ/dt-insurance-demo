@@ -1,0 +1,5 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection"
+| filter in(event.type, {"lakeside-mutual.premium-collection.invoice-issued", "lakeside-mutual.premium-collection.payment-completed"})
+| filter isNotNull(invoiceId)
+| makeTimeseries {started = countDistinctExact(if(event.type == "lakeside-mutual.premium-collection.invoice-issued", invoiceId)), completed = countDistinctExact(if(event.type == "lakeside-mutual.premium-collection.payment-completed", invoiceId))}

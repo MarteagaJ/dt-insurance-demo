@@ -1,0 +1,289 @@
+{
+  "name": "[lakeside-mutual] Business overview",
+  "type": "dashboard",
+  "content": {
+    "version": 21,
+    "variables": [],
+    "tiles": {
+      "0": {
+        "type": "markdown",
+        "content": "# Lakeside Mutual - Business overview\nThe three core insurance processes in one view: **premium bound** by new policies (Quote-to-Policy), **claims paid** (Claim-to-Payout) and **premium collected** (Premium collection). Each figure comes from business events Dynatrace captures from the services' logs and spans; no business event is sent by the application. Drill into each flow on its own dashboard or in the Business Flow app."
+      },
+      "1": {
+        "type": "data",
+        "title": "Premium bound (monthly)",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.quote-to-policy\" and event.type == \"lakeside-mutual.quote-to-policy.policy-issued\"\n| filter isNotNull(quoteRequestId) and isNotNull(monthlyPremium)\n| summarize {p = takeFirst(toDouble(monthlyPremium))}, by:{quoteRequestId}\n| summarize premiumBound = sum(p), policies = count()",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "premiumBound",
+            "label": "New policies' monthly premium",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          },
+          "unitsOverrides": [
+            {
+              "identifier": "premiumBound",
+              "unitCategory": "unspecified",
+              "baseUnit": "count",
+              "displayUnit": null,
+              "decimals": 2,
+              "suffix": " CHF/month",
+              "delimiter": true
+            }
+          ]
+        },
+        "querySettings": {}
+      },
+      "2": {
+        "type": "data",
+        "title": "Claims paid",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\" and event.type == \"lakeside-mutual.claim-to-payout.payout-completed\"\n| filter isNotNull(claimId) and isNotNull(payoutAmount)\n| summarize {p = takeFirst(toDouble(payoutAmount))}, by:{claimId}\n| summarize claimsPaid = sum(p), claims = count()",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "claimsPaid",
+            "label": "Paid out",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          },
+          "unitsOverrides": [
+            {
+              "identifier": "claimsPaid",
+              "unitCategory": "unspecified",
+              "baseUnit": "count",
+              "displayUnit": null,
+              "decimals": 2,
+              "suffix": " CHF",
+              "delimiter": true
+            }
+          ]
+        },
+        "querySettings": {}
+      },
+      "3": {
+        "type": "data",
+        "title": "Premium collected",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\" and event.type == \"lakeside-mutual.premium-collection.payment-completed\"\n| filter isNotNull(invoiceId) and isNotNull(paymentAmount)\n| summarize {p = takeFirst(toDouble(paymentAmount))}, by:{invoiceId}\n| summarize premiumCollected = sum(p), invoices = count()",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "premiumCollected",
+            "label": "Collected",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          },
+          "unitsOverrides": [
+            {
+              "identifier": "premiumCollected",
+              "unitCategory": "unspecified",
+              "baseUnit": "count",
+              "displayUnit": null,
+              "decimals": 2,
+              "suffix": " CHF",
+              "delimiter": true
+            }
+          ]
+        },
+        "querySettings": {}
+      },
+      "4": {
+        "type": "data",
+        "title": "Quote-to-policy conversion",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.quote-to-policy\"\n| filter isNotNull(quoteRequestId)\n| summarize {began = countIf(event.type == \"lakeside-mutual.quote-to-policy.quote-requested\") > 0, issued = countIf(event.type == \"lakeside-mutual.quote-to-policy.policy-issued\") > 0}, by:{quoteRequestId}\n| filter began == true\n| summarize {started = count(), converted = countIf(issued == true)}\n| fieldsAdd conversionRate = if(started > 0, 100.0 * converted / started, else: 0.0)\n| fields conversionRate",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "conversionRate",
+            "label": "Quotes converted",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          },
+          "thresholds": [
+            {
+              "id": 1,
+              "field": "conversionRate",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {
+                  "id": 0,
+                  "color": {
+                    "Default": "var(--dt-colors-charts-status-critical-default, #c62239)"
+                  },
+                  "comparator": "\u2265",
+                  "label": "CRITICAL",
+                  "value": 0
+                },
+                {
+                  "id": 1,
+                  "color": {
+                    "Default": "var(--dt-colors-charts-status-warning-default, #eea53c)"
+                  },
+                  "comparator": "\u2265",
+                  "label": "WARN",
+                  "value": 50
+                },
+                {
+                  "id": 2,
+                  "color": {
+                    "Default": "var(--dt-colors-charts-status-ideal-default, #2f6862)"
+                  },
+                  "comparator": "\u2265",
+                  "label": "OK",
+                  "value": 70
+                }
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {
+              "identifier": "conversionRate",
+              "unitCategory": "percentage",
+              "baseUnit": "percent",
+              "displayUnit": null,
+              "decimals": 1,
+              "suffix": "",
+              "delimiter": false
+            }
+          ]
+        },
+        "querySettings": {}
+      },
+      "5": {
+        "type": "data",
+        "title": "Claims approval rate",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.claim-rejected\"})\n| filter isNotNull(claimId)\n| summarize {approved = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\") > 0}, by:{claimId}\n| summarize {decided = count(), approvedCount = countIf(approved == true)}\n| fieldsAdd approvalRate = if(decided > 0, 100.0 * approvedCount / decided, else: 0.0)\n| fields approvalRate",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "approvalRate",
+            "label": "Claims approved",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          },
+          "unitsOverrides": [
+            {
+              "identifier": "approvalRate",
+              "unitCategory": "percentage",
+              "baseUnit": "percent",
+              "displayUnit": null,
+              "decimals": 1,
+              "suffix": "",
+              "delimiter": false
+            }
+          ]
+        },
+        "querySettings": {}
+      },
+      "6": {
+        "type": "data",
+        "title": "Payment and payout failures",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\" or event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| summarize failures = count()",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "failures",
+            "label": "Gateway failures",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          }
+        },
+        "querySettings": {}
+      },
+      "7": {
+        "type": "data",
+        "title": "Premium bound, claims paid and premium collected over time",
+        "query": "fetch bizevents\n| filter in(event.provider, {\"lakeside-mutual.quote-to-policy\", \"lakeside-mutual.claim-to-payout\", \"lakeside-mutual.premium-collection\"})\n| filter in(event.type, {\"lakeside-mutual.quote-to-policy.policy-issued\", \"lakeside-mutual.claim-to-payout.payout-completed\", \"lakeside-mutual.premium-collection.payment-completed\"})\n| makeTimeseries {premiumBound = sum(if(event.type == \"lakeside-mutual.quote-to-policy.policy-issued\", toDouble(monthlyPremium))), claimsPaid = sum(if(event.type == \"lakeside-mutual.claim-to-payout.payout-completed\", toDouble(payoutAmount))), premiumCollected = sum(if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", toDouble(paymentAmount)))}",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "xAxisScaling": "analyzedTimeframe",
+            "legend": {
+              "position": "bottom"
+            }
+          }
+        },
+        "querySettings": {}
+      },
+      "8": {
+        "type": "data",
+        "title": "Quotes and premium by product",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.quote-to-policy\"\n| filter in(event.type, {\"lakeside-mutual.quote-to-policy.quote-offered\", \"lakeside-mutual.quote-to-policy.policy-issued\"})\n| filter isNotNull(quoteRequestId)\n| summarize {product = takeFirst(product), issued = countIf(event.type == \"lakeside-mutual.quote-to-policy.policy-issued\") > 0, premium = takeFirst(toDouble(if(event.type == \"lakeside-mutual.quote-to-policy.policy-issued\", monthlyPremium)))}, by:{quoteRequestId}\n| filter isNotNull(product)\n| summarize {quotes = count(), policies = countIf(issued == true), premiumBound = sum(premium)}, by:{product}\n| fieldsAdd conversionRate = if(quotes > 0, 100.0 * policies / quotes, else: 0.0)\n| sort premiumBound desc",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      },
+      "9": {
+        "type": "data",
+        "title": "Claims by type",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\" and event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\"\n| filter isNotNull(claimId)\n| summarize {claimType = takeFirst(claimType), amount = takeFirst(toDouble(claimAmount))}, by:{claimId}\n| summarize {claims = count(), claimed = sum(amount)}, by:{claimType}\n| sort claimed desc",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      }
+    },
+    "layouts": {
+      "0": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "1": {
+        "x": 0,
+        "y": 2,
+        "w": 8,
+        "h": 4
+      },
+      "2": {
+        "x": 8,
+        "y": 2,
+        "w": 8,
+        "h": 4
+      },
+      "3": {
+        "x": 16,
+        "y": 2,
+        "w": 8,
+        "h": 4
+      },
+      "4": {
+        "x": 0,
+        "y": 6,
+        "w": 8,
+        "h": 4
+      },
+      "5": {
+        "x": 8,
+        "y": 6,
+        "w": 8,
+        "h": 4
+      },
+      "6": {
+        "x": 16,
+        "y": 6,
+        "w": 8,
+        "h": 4
+      },
+      "7": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 8
+      },
+      "8": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "9": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      }
+    }
+  }
+}

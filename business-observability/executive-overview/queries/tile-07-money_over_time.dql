@@ -1,0 +1,4 @@
+fetch bizevents
+| filter in(event.provider, {"lakeside-mutual.quote-to-policy", "lakeside-mutual.claim-to-payout", "lakeside-mutual.premium-collection"})
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.policy-issued", "lakeside-mutual.claim-to-payout.payout-completed", "lakeside-mutual.premium-collection.payment-completed"})
+| makeTimeseries {premiumBound = sum(if(event.type == "lakeside-mutual.quote-to-policy.policy-issued", toDouble(monthlyPremium))), claimsPaid = sum(if(event.type == "lakeside-mutual.claim-to-payout.payout-completed", toDouble(payoutAmount))), premiumCollected = sum(if(event.type == "lakeside-mutual.premium-collection.payment-completed", toDouble(paymentAmount)))}

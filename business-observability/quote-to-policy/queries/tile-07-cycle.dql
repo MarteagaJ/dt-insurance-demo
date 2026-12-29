@@ -1,0 +1,8 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.quote-requested", "lakeside-mutual.quote-to-policy.quote-offered", "lakeside-mutual.quote-to-policy.quote-accepted", "lakeside-mutual.quote-to-policy.policy-issued", "lakeside-mutual.quote-to-policy.quote-rejected", "lakeside-mutual.quote-to-policy.quote-expired"})
+| filter isNotNull(quoteRequestId)
+| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == "lakeside-mutual.quote-to-policy.quote-requested") > 0, reachedEnd = countIf(event.type == "lakeside-mutual.quote-to-policy.policy-issued") > 0}, by:{quoteRequestId}
+| filter began == true and reachedEnd == true
+| fieldsAdd cycleTime = lastSeen - firstSeen
+| summarize {p50 = percentile(cycleTime, 50), p90 = percentile(cycleTime, 90)}

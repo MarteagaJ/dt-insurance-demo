@@ -1,0 +1,11 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.claim-to-payout"
+| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-submitted", "lakeside-mutual.claim-to-payout.claim-approved", "lakeside-mutual.claim-to-payout.claim-referred", "lakeside-mutual.claim-to-payout.payout-completed", "lakeside-mutual.claim-to-payout.claim-rejected", "lakeside-mutual.claim-to-payout.payout-failed"})
+| filter isNotNull(claimId)
+| fieldsAdd stepOrder = if(event.type == "lakeside-mutual.claim-to-payout.claim-submitted", 1, else: if(event.type == "lakeside-mutual.claim-to-payout.claim-approved", 2, else: if(event.type == "lakeside-mutual.claim-to-payout.claim-referred", 2, else: 3))), stepName = if(event.type == "lakeside-mutual.claim-to-payout.claim-submitted", "1. Claim submitted", else: if(event.type == "lakeside-mutual.claim-to-payout.claim-approved", "2. Claim approved", else: if(event.type == "lakeside-mutual.claim-to-payout.claim-referred", "2. Referred for review", else: "3. Payout completed"))), isFailure = in(event.type, {"lakeside-mutual.claim-to-payout.claim-rejected", "lakeside-mutual.claim-to-payout.payout-failed"})
+| summarize {firstSeen = takeMin(timestamp), began = countIf(event.type == "lakeside-mutual.claim-to-payout.claim-submitted") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{claimId}
+| filter began == true and failed == false and furthestStep < 3
+| fieldsAdd age = now() - firstSeen
+| filter age > duration(5, unit:"m")
+| summarize stuck = count(), by:{furthestStepName}
+| sort stuck desc

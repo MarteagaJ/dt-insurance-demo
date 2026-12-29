@@ -1,0 +1,68 @@
+{
+  "schemaId": "app:dynatrace.biz.flow:biz-flow-settings",
+  "scope": "environment",
+  "value": {
+    "name": "[lakeside-mutual] Premium collection",
+    "description": "Premium invoices issued for new policies through to the customer's payment.",
+    "analysisType": "fulfillment",
+    "analysisCustomLabel": "Invoices paid",
+    "analysisUnit": "invoices",
+    "correlationID": "invoiceId",
+    "kpi": "paymentAmount",
+    "kpiLabel": "Premium collected",
+    "kpiUnit": "CHF",
+    "kpiCalculation": "sum",
+    "kpiEvent": {
+      "name": "lakeside-mutual.premium-collection.payment-completed",
+      "provider": "lakeside-mutual.premium-collection"
+    },
+    "priority": "high",
+    "bizeventBuckets": [],
+    "isSmartscapeTopologyEnabled": false,
+    "isDefaultQueryLimitIgnored": false,
+    "steps": [
+      {
+        "id": "f8050e36-543d-461e-9204-91a0439ce324",
+        "name": "Invoice issued",
+        "isRoot": true,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.premium-collection-event:lakeside-mutual.premium-collection.invoice-issued",
+            "name": "lakeside-mutual.premium-collection.invoice-issued",
+            "provider": "lakeside-mutual.premium-collection",
+            "isError": false,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "1058845a-ecd6-4fd2-9a87-5c9d8777f901",
+        "name": "Payment",
+        "isRoot": false,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.premium-collection-event:lakeside-mutual.premium-collection.payment-completed",
+            "name": "lakeside-mutual.premium-collection.payment-completed",
+            "provider": "lakeside-mutual.premium-collection",
+            "isError": false,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:lakeside-mutual.premium-collection-event:lakeside-mutual.premium-collection.payment-failed",
+            "name": "lakeside-mutual.premium-collection.payment-failed",
+            "provider": "lakeside-mutual.premium-collection",
+            "isError": true,
+            "isDisabled": false
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "f8050e36-543d-461e-9204-91a0439ce324__1058845a-ecd6-4fd2-9a87-5c9d8777f901",
+        "source": "f8050e36-543d-461e-9204-91a0439ce324",
+        "target": "1058845a-ecd6-4fd2-9a87-5c9d8777f901"
+      }
+    ]
+  }
+}

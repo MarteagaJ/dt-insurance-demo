@@ -1,0 +1,9 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection"
+| filter in(event.type, {"lakeside-mutual.premium-collection.invoice-issued", "lakeside-mutual.premium-collection.payment-completed", "lakeside-mutual.premium-collection.payment-failed"})
+| filter isNotNull(invoiceId)
+| summarize {began = countIf(event.type == "lakeside-mutual.premium-collection.invoice-issued") > 0, reachedEnd = countIf(event.type == "lakeside-mutual.premium-collection.payment-completed") > 0}, by:{invoiceId}
+| filter began == true
+| summarize {started = count(), completed = countIf(reachedEnd == true)}
+| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)
+| fields completionRate

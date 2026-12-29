@@ -1,0 +1,10 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.claim-to-payout"
+| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-submitted", "lakeside-mutual.claim-to-payout.claim-approved", "lakeside-mutual.claim-to-payout.claim-referred", "lakeside-mutual.claim-to-payout.payout-completed", "lakeside-mutual.claim-to-payout.claim-rejected", "lakeside-mutual.claim-to-payout.payout-failed"})
+| filter isNotNull(claimId)
+| summarize {segment = takeFirst(claimType), began = countIf(event.type == "lakeside-mutual.claim-to-payout.claim-submitted") > 0, reachedEnd = countIf(event.type == "lakeside-mutual.claim-to-payout.payout-completed") > 0, kpiPerInstance = takeFirst(toDouble(if(event.type == "lakeside-mutual.claim-to-payout.payout-completed", payoutAmount)))}, by:{claimId}
+| filter began == true and isNotNull(segment)
+| summarize {instances = count(), completed = countIf(reachedEnd == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}
+| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)
+| sort kpiTotal desc
+| limit 25

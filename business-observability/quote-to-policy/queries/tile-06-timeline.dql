@@ -1,0 +1,5 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.quote-requested", "lakeside-mutual.quote-to-policy.policy-issued"})
+| filter isNotNull(quoteRequestId)
+| makeTimeseries {started = countDistinctExact(if(event.type == "lakeside-mutual.quote-to-policy.quote-requested", quoteRequestId)), completed = countDistinctExact(if(event.type == "lakeside-mutual.quote-to-policy.policy-issued", quoteRequestId))}

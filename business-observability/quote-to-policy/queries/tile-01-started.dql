@@ -1,0 +1,4 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy" and event.type == "lakeside-mutual.quote-to-policy.quote-requested"
+| filter isNotNull(quoteRequestId)
+| summarize started = countDistinctExact(quoteRequestId)

@@ -1,0 +1,5 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection" and event.type == "lakeside-mutual.premium-collection.payment-completed"
+| filter isNotNull(invoiceId) and isNotNull(paymentAmount)
+| summarize {p = takeFirst(toDouble(paymentAmount))}, by:{invoiceId}
+| summarize premiumCollected = sum(p), invoices = count()

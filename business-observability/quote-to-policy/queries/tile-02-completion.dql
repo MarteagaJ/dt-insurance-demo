@@ -1,0 +1,9 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.quote-requested", "lakeside-mutual.quote-to-policy.quote-offered", "lakeside-mutual.quote-to-policy.quote-accepted", "lakeside-mutual.quote-to-policy.policy-issued", "lakeside-mutual.quote-to-policy.quote-rejected", "lakeside-mutual.quote-to-policy.quote-expired"})
+| filter isNotNull(quoteRequestId)
+| summarize {began = countIf(event.type == "lakeside-mutual.quote-to-policy.quote-requested") > 0, reachedEnd = countIf(event.type == "lakeside-mutual.quote-to-policy.policy-issued") > 0}, by:{quoteRequestId}
+| filter began == true
+| summarize {started = count(), completed = countIf(reachedEnd == true)}
+| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)
+| fields completionRate

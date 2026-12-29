@@ -1,0 +1,4 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.quote-rejected", "lakeside-mutual.quote-to-policy.quote-expired"})
+| summarize failures = countDistinctExact(quoteRequestId)

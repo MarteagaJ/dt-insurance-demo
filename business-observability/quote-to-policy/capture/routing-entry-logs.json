@@ -1,0 +1,7 @@
+{
+  "dataType": "logs",
+  "description": "[lakeside-mutual] Quote-to-Policy step log lines to the business event pipeline",
+  "matcher": "k8s.namespace.name == \"lakeside-mutual\" and dt.openpipeline.source == \"oneagent\" and ((k8s.container.name == \"customer-self-service-backend\" and (matchesPhrase(content, \"The insurance quote request\") or matchesPhrase(content, \"has expired\"))) or (k8s.container.name == \"policy-management-backend\" and (matchesPhrase(content, \"quote-rating-service rated request\") or matchesPhrase(content, \"The insurance quote for request\") or matchesPhrase(content, \"issued for insurance quote request\"))))",
+  "pipelineId": "<objectId of capture/pipeline-logs.json>",
+  "position": "appended last"
+}

@@ -1,0 +1,4 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection" or event.provider == "lakeside-mutual.claim-to-payout"
+| filter in(event.type, {"lakeside-mutual.premium-collection.payment-failed", "lakeside-mutual.claim-to-payout.payout-failed"})
+| summarize failures = count()

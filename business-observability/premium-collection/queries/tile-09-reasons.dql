@@ -1,0 +1,7 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection"
+| filter in(event.type, {"lakeside-mutual.premium-collection.payment-failed"})
+| fieldsAdd outcome = splitString(event.type, ".")[-1], reason = coalesce(error, "unspecified")
+| summarize failures = countDistinctExact(invoiceId), by:{outcome, reason}
+| sort failures desc
+| limit 20

@@ -1,0 +1,4 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.claim-to-payout" and event.type == "lakeside-mutual.claim-to-payout.claim-submitted"
+| filter isNotNull(claimId)
+| summarize started = countDistinctExact(claimId)

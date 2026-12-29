@@ -1,0 +1,11 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.quote-requested", "lakeside-mutual.quote-to-policy.quote-offered", "lakeside-mutual.quote-to-policy.quote-accepted", "lakeside-mutual.quote-to-policy.policy-issued", "lakeside-mutual.quote-to-policy.quote-rejected", "lakeside-mutual.quote-to-policy.quote-expired"})
+| filter isNotNull(quoteRequestId)
+| fieldsAdd stepOrder = if(event.type == "lakeside-mutual.quote-to-policy.quote-requested", 1, else: if(event.type == "lakeside-mutual.quote-to-policy.quote-offered", 2, else: if(event.type == "lakeside-mutual.quote-to-policy.quote-accepted", 3, else: 4))), stepName = if(event.type == "lakeside-mutual.quote-to-policy.quote-requested", "1. Quote requested", else: if(event.type == "lakeside-mutual.quote-to-policy.quote-offered", "2. Quote offered", else: if(event.type == "lakeside-mutual.quote-to-policy.quote-accepted", "3. Quote accepted", else: "4. Policy issued"))), isFailure = in(event.type, {"lakeside-mutual.quote-to-policy.quote-rejected", "lakeside-mutual.quote-to-policy.quote-expired"})
+| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == "lakeside-mutual.quote-to-policy.quote-requested") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{quoteRequestId}
+| filter began == true and failed == false and furthestStep < 4
+| fieldsAdd age = now() - firstSeen
+| sort age desc
+| limit 50
+| fields quoteRequestId, furthestStepName, firstSeen, lastSeen, age

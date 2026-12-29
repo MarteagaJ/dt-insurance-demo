@@ -1,0 +1,8 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter isNotNull(quoteRequestId)
+| summarize {began = countIf(event.type == "lakeside-mutual.quote-to-policy.quote-requested") > 0, issued = countIf(event.type == "lakeside-mutual.quote-to-policy.policy-issued") > 0}, by:{quoteRequestId}
+| filter began == true
+| summarize {started = count(), converted = countIf(issued == true)}
+| fieldsAdd conversionRate = if(started > 0, 100.0 * converted / started, else: 0.0)
+| fields conversionRate

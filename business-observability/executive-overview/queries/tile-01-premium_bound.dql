@@ -1,0 +1,5 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy" and event.type == "lakeside-mutual.quote-to-policy.policy-issued"
+| filter isNotNull(quoteRequestId) and isNotNull(monthlyPremium)
+| summarize {p = takeFirst(toDouble(monthlyPremium))}, by:{quoteRequestId}
+| summarize premiumBound = sum(p), policies = count()

@@ -1,0 +1,300 @@
+{
+  "name": "[lakeside-mutual] Claim-to-Payout - Business Observability",
+  "type": "dashboard",
+  "content": {
+    "version": 21,
+    "variables": [],
+    "tiles": {
+      "0": {
+        "type": "markdown",
+        "content": "# Claim-to-Payout\nClaims submitted by customers, the automated fraud assessment and decision, and the payout.\n\n**One instance =** one `claimId` &nbsp;|&nbsp; **Target completion:** 90% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.claim-to-payout`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
+      },
+      "1": {
+        "type": "data",
+        "title": "Instances started",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\" and event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\"\n| filter isNotNull(claimId)\n| summarize started = countDistinctExact(claimId)",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "started",
+            "label": "Started",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          }
+        },
+        "querySettings": {}
+      },
+      "2": {
+        "type": "data",
+        "title": "Completion rate",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-submitted\", \"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.payout-completed\", \"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| filter isNotNull(claimId)\n| summarize {began = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.claim-to-payout.payout-completed\") > 0}, by:{claimId}\n| filter began == true\n| summarize {started = count(), completed = countIf(reachedEnd == true)}\n| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)\n| fields completionRate",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "completionRate",
+            "label": "Completed",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          },
+          "thresholds": [
+            {
+              "id": 1,
+              "field": "completionRate",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {
+                  "id": 0,
+                  "color": {
+                    "Default": "var(--dt-colors-charts-status-critical-default, #c62239)"
+                  },
+                  "comparator": "\u2265",
+                  "label": "CRITICAL",
+                  "value": 0
+                },
+                {
+                  "id": 1,
+                  "color": {
+                    "Default": "var(--dt-colors-charts-status-warning-default, #eea53c)"
+                  },
+                  "comparator": "\u2265",
+                  "label": "WARN",
+                  "value": 75
+                },
+                {
+                  "id": 2,
+                  "color": {
+                    "Default": "var(--dt-colors-charts-status-ideal-default, #2f6862)"
+                  },
+                  "comparator": "\u2265",
+                  "label": "OK",
+                  "value": 90
+                }
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {
+              "identifier": "completionRate",
+              "unitCategory": "percentage",
+              "baseUnit": "percent",
+              "displayUnit": null,
+              "decimals": 1,
+              "suffix": "",
+              "delimiter": false
+            }
+          ]
+        },
+        "querySettings": {}
+      },
+      "3": {
+        "type": "data",
+        "title": "Claims paid",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\" and event.type == \"lakeside-mutual.claim-to-payout.payout-completed\"\n| filter isNotNull(claimId) and isNotNull(payoutAmount)\n| summarize {kpiPerInstance = takeFirst(toDouble(payoutAmount))}, by:{claimId}\n| summarize total = sum(kpiPerInstance)",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "total",
+            "label": "Claims paid",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          },
+          "unitsOverrides": [
+            {
+              "identifier": "total",
+              "unitCategory": "unspecified",
+              "baseUnit": "count",
+              "displayUnit": null,
+              "decimals": 2,
+              "suffix": " CHF",
+              "delimiter": true
+            }
+          ]
+        },
+        "querySettings": {}
+      },
+      "4": {
+        "type": "data",
+        "title": "Failed instances",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| summarize failures = countDistinctExact(claimId)",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "failures",
+            "label": "Failures",
+            "colorThresholdTarget": "value",
+            "isIconVisible": true
+          }
+        },
+        "querySettings": {}
+      },
+      "5": {
+        "type": "data",
+        "title": "Funnel by step",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-submitted\", \"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.payout-completed\"})\n| filter isNotNull(claimId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\", 1, else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\", 2, else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-referred\", 2, else: 3))), stepName = if(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\", \"1. Claim submitted\", else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\", \"2. Claim approved\", else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-referred\", \"2. Referred for review\", else: \"3. Payout completed\")))\n| summarize instances = countDistinctExact(claimId), by:{stepOrder, stepName}\n| sort stepOrder asc\n| fields stepName, instances",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "categoryAxis": [
+              "stepName"
+            ],
+            "valueAxis": [
+              "instances"
+            ],
+            "categoricalBarChartSettings": {
+              "layout": "horizontal"
+            },
+            "legend": {
+              "hidden": true
+            }
+          }
+        },
+        "querySettings": {}
+      },
+      "6": {
+        "type": "data",
+        "title": "Started vs completed over time",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-submitted\", \"lakeside-mutual.claim-to-payout.payout-completed\"})\n| filter isNotNull(claimId)\n| makeTimeseries {started = countDistinctExact(if(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\", claimId)), completed = countDistinctExact(if(event.type == \"lakeside-mutual.claim-to-payout.payout-completed\", claimId))}",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "xAxisScaling": "analyzedTimeframe",
+            "legend": {
+              "position": "bottom"
+            }
+          }
+        },
+        "querySettings": {}
+      },
+      "7": {
+        "type": "data",
+        "title": "Cycle time (completed instances)",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-submitted\", \"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.payout-completed\", \"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| filter isNotNull(claimId)\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.claim-to-payout.payout-completed\") > 0}, by:{claimId}\n| filter began == true and reachedEnd == true\n| fieldsAdd cycleTime = lastSeen - firstSeen\n| summarize {p50 = percentile(cycleTime, 50), p90 = percentile(cycleTime, 90)}",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      },
+      "8": {
+        "type": "data",
+        "title": "Stuck in flight (over 5 minutes)",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-submitted\", \"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.payout-completed\", \"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| filter isNotNull(claimId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\", 1, else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\", 2, else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-referred\", 2, else: 3))), stepName = if(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\", \"1. Claim submitted\", else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\", \"2. Claim approved\", else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-referred\", \"2. Referred for review\", else: \"3. Payout completed\"))), isFailure = in(event.type, {\"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| summarize {firstSeen = takeMin(timestamp), began = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{claimId}\n| filter began == true and failed == false and furthestStep < 3\n| fieldsAdd age = now() - firstSeen\n| filter age > duration(5, unit:\"m\")\n| summarize stuck = count(), by:{furthestStepName}\n| sort stuck desc",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "categoryAxis": [
+              "furthestStepName"
+            ],
+            "valueAxis": [
+              "stuck"
+            ],
+            "categoricalBarChartSettings": {
+              "layout": "horizontal"
+            },
+            "legend": {
+              "hidden": true
+            }
+          }
+        },
+        "querySettings": {}
+      },
+      "9": {
+        "type": "data",
+        "title": "Failures by outcome and reason",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| fieldsAdd outcome = splitString(event.type, \".\")[-1], reason = coalesce(decisionReason, error, \"unspecified\")\n| summarize failures = countDistinctExact(claimId), by:{outcome, reason}\n| sort failures desc\n| limit 20",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      },
+      "10": {
+        "type": "data",
+        "title": "By claim type",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-submitted\", \"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.payout-completed\", \"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| filter isNotNull(claimId)\n| summarize {segment = takeFirst(claimType), began = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.claim-to-payout.payout-completed\") > 0, kpiPerInstance = takeFirst(toDouble(if(event.type == \"lakeside-mutual.claim-to-payout.payout-completed\", payoutAmount)))}, by:{claimId}\n| filter began == true and isNotNull(segment)\n| summarize {instances = count(), completed = countIf(reachedEnd == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}\n| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)\n| sort kpiTotal desc\n| limit 25",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      },
+      "11": {
+        "type": "data",
+        "title": "Oldest in-flight instances",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-submitted\", \"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.payout-completed\", \"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| filter isNotNull(claimId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\", 1, else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\", 2, else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-referred\", 2, else: 3))), stepName = if(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\", \"1. Claim submitted\", else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\", \"2. Claim approved\", else: if(event.type == \"lakeside-mutual.claim-to-payout.claim-referred\", \"2. Referred for review\", else: \"3. Payout completed\"))), isFailure = in(event.type, {\"lakeside-mutual.claim-to-payout.claim-rejected\", \"lakeside-mutual.claim-to-payout.payout-failed\"})\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-submitted\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{claimId}\n| filter began == true and failed == false and furthestStep < 3\n| fieldsAdd age = now() - firstSeen\n| sort age desc\n| limit 50\n| fields claimId, furthestStepName, firstSeen, lastSeen, age",
+        "visualization": "table",
+        "visualizationSettings": {},
+        "querySettings": {}
+      }
+    },
+    "layouts": {
+      "0": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "1": {
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "2": {
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "3": {
+        "x": 12,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "4": {
+        "x": 18,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "5": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "6": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "7": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "8": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "9": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "10": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "11": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      }
+    }
+  }
+}

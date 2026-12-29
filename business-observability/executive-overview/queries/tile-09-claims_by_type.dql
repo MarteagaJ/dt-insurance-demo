@@ -1,0 +1,6 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.claim-to-payout" and event.type == "lakeside-mutual.claim-to-payout.claim-submitted"
+| filter isNotNull(claimId)
+| summarize {claimType = takeFirst(claimType), amount = takeFirst(toDouble(claimAmount))}, by:{claimId}
+| summarize {claims = count(), claimed = sum(amount)}, by:{claimType}
+| sort claimed desc

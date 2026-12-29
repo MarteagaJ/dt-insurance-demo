@@ -1,0 +1,7 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy"
+| filter in(event.type, {"lakeside-mutual.quote-to-policy.quote-rejected", "lakeside-mutual.quote-to-policy.quote-expired"})
+| fieldsAdd outcome = splitString(event.type, ".")[-1], reason = if(endsWith(event.type, "quote-rejected"), "rejected by the customer", else: "expired without a decision")
+| summarize failures = countDistinctExact(quoteRequestId), by:{outcome, reason}
+| sort failures desc
+| limit 20

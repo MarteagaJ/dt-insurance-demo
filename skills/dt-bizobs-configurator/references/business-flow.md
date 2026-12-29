@@ -125,9 +125,12 @@ follow-up and hand off to `dt-alerting`.
 ## Applying
 
 ```bash
-dtctl apply -f business-observability/<slug>/business-flow.json --context <ctx> --dry-run
-dtctl apply -f business-observability/<slug>/business-flow.json --context <ctx> --agent
-# then stamp result.id into the file as "objectId" - see apply-and-rollback.md
+jq '.value' business-observability/<slug>/business-flow.json \
+  | dtctl create settings -f - --schema app:dynatrace.biz.flow:biz-flow-settings --scope environment --context <ctx> --validate-only
+python3 scripts/artifact_ids.py stamp business-observability/<slug>/business-flow.json | dtctl apply -f - --context <ctx> --dry-run --agent
+python3 scripts/artifact_ids.py stamp business-observability/<slug>/business-flow.json | dtctl apply -f - --context <ctx> --agent
+# then record result.id - see apply-and-rollback.md, "Record the object ID, outside the committed file"
+python3 scripts/artifact_ids.py record business-observability/<slug>/business-flow.json <objectId>
 ```
 
 `--dry-run` is client-side only: it confirms the file parses and that the action would be a create,

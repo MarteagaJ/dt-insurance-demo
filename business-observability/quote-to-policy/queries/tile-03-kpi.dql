@@ -1,0 +1,5 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.quote-to-policy" and event.type == "lakeside-mutual.quote-to-policy.policy-issued"
+| filter isNotNull(quoteRequestId) and isNotNull(monthlyPremium)
+| summarize {kpiPerInstance = takeFirst(toDouble(monthlyPremium))}, by:{quoteRequestId}
+| summarize total = sum(kpiPerInstance)

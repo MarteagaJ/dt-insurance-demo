@@ -1,0 +1,5 @@
+fetch bizevents
+| filter event.provider == "lakeside-mutual.premium-collection" and event.type == "lakeside-mutual.premium-collection.payment-completed"
+| filter isNotNull(invoiceId) and isNotNull(paymentAmount)
+| summarize {kpiPerInstance = takeFirst(toDouble(paymentAmount))}, by:{invoiceId}
+| summarize total = sum(kpiPerInstance)

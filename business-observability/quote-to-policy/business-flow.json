@@ -1,0 +1,113 @@
+{
+  "schemaId": "app:dynatrace.biz.flow:biz-flow-settings",
+  "scope": "environment",
+  "value": {
+    "name": "[lakeside-mutual] Quote-to-Policy",
+    "description": "Customer quote requests through automated underwriting and the customer's decision to an issued policy.",
+    "analysisType": "conversion",
+    "analysisCustomLabel": "Policies issued",
+    "analysisUnit": "quotes",
+    "correlationID": "quoteRequestId",
+    "kpi": "monthlyPremium",
+    "kpiLabel": "Premium bound",
+    "kpiUnit": "CHF / month",
+    "kpiCalculation": "sum",
+    "kpiEvent": {
+      "name": "lakeside-mutual.quote-to-policy.policy-issued",
+      "provider": "lakeside-mutual.quote-to-policy"
+    },
+    "priority": "high",
+    "bizeventBuckets": [],
+    "isSmartscapeTopologyEnabled": false,
+    "isDefaultQueryLimitIgnored": false,
+    "steps": [
+      {
+        "id": "131d9561-6145-49cc-b56f-a00d1a94f416",
+        "name": "Quote requested",
+        "isRoot": true,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-requested",
+            "name": "lakeside-mutual.quote-to-policy.quote-requested",
+            "provider": "lakeside-mutual.quote-to-policy",
+            "isError": false,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "700beafa-51db-4d36-97bd-49871ffc0a6d",
+        "name": "Quote offered",
+        "isRoot": false,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-offered",
+            "name": "lakeside-mutual.quote-to-policy.quote-offered",
+            "provider": "lakeside-mutual.quote-to-policy",
+            "isError": false,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "2fb1347c-3c85-438e-8491-34d65722f6b0",
+        "name": "Customer decision",
+        "isRoot": false,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-accepted",
+            "name": "lakeside-mutual.quote-to-policy.quote-accepted",
+            "provider": "lakeside-mutual.quote-to-policy",
+            "isError": false,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-rejected",
+            "name": "lakeside-mutual.quote-to-policy.quote-rejected",
+            "provider": "lakeside-mutual.quote-to-policy",
+            "isError": true,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-expired",
+            "name": "lakeside-mutual.quote-to-policy.quote-expired",
+            "provider": "lakeside-mutual.quote-to-policy",
+            "isError": true,
+            "isDisabled": false
+          }
+        ]
+      },
+      {
+        "id": "e93503d3-87b8-42b7-93b9-f68462f5e0e7",
+        "name": "Policy issued",
+        "isRoot": false,
+        "events": [
+          {
+            "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.policy-issued",
+            "name": "lakeside-mutual.quote-to-policy.policy-issued",
+            "provider": "lakeside-mutual.quote-to-policy",
+            "isError": false,
+            "isDisabled": false
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "131d9561-6145-49cc-b56f-a00d1a94f416__700beafa-51db-4d36-97bd-49871ffc0a6d",
+        "source": "131d9561-6145-49cc-b56f-a00d1a94f416",
+        "target": "700beafa-51db-4d36-97bd-49871ffc0a6d"
+      },
+      {
+        "id": "700beafa-51db-4d36-97bd-49871ffc0a6d__2fb1347c-3c85-438e-8491-34d65722f6b0",
+        "source": "700beafa-51db-4d36-97bd-49871ffc0a6d",
+        "target": "2fb1347c-3c85-438e-8491-34d65722f6b0"
+      },
+      {
+        "id": "2fb1347c-3c85-438e-8491-34d65722f6b0__e93503d3-87b8-42b7-93b9-f68462f5e0e7",
+        "source": "2fb1347c-3c85-438e-8491-34d65722f6b0",
+        "target": "e93503d3-87b8-42b7-93b9-f68462f5e0e7"
+      }
+    ]
+  }
+}
