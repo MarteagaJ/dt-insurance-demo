@@ -19,7 +19,6 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/bizevents"
 	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/flags"
 	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/gateway"
 	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/store"
@@ -34,13 +33,14 @@ const (
 
 const defaultCurrency = "CHF"
 
+// server sends no business events itself: Dynatrace captures them from the
+// structured log lines and spans below (docs/ARCHITECTURE.md §6.5).
 type server struct {
-	store     store.Store
-	gateway   *gateway.Client
-	flags     *flags.Client
-	metrics   *billingMetrics
-	bizevents *bizevents.Sender
-	logger    *slog.Logger
+	store   store.Store
+	gateway *gateway.Client
+	flags   *flags.Client
+	metrics *billingMetrics
+	logger  *slog.Logger
 }
 
 func (s *server) routes() http.Handler {
@@ -225,7 +225,8 @@ func (s *server) createPayment(w http.ResponseWriter, r *http.Request) {
 			s.logger.ErrorContext(ctx, "could not store failed payment", "payment.id", payment.ID, "error", err.Error())
 		}
 		s.logger.ErrorContext(ctx, "payment failed at the payment gateway",
-			"payment.id", payment.ID, "customer.id", customerID, "amount", amount, "method", method, "error", gwErr.Error())
+			"payment.id", payment.ID, "invoice.id", invoiceID, "customer.id", customerID, "amount", amount,
+			"currency", currency, "method", method, "payment.status", payment.Status, "error", gwErr.Error())
 		writeJSON(w, http.StatusBadGateway, map[string]any{
 			"error":     "payment gateway failure",
 			"detail":    gwErr.Error(),
@@ -254,19 +255,10 @@ func (s *server) createPayment(w http.ResponseWriter, r *http.Request) {
 	s.metrics.paymentAmount.Record(ctx, amount, metric.WithAttributes(
 		attribute.String("method", method), attribute.String("currency", currency)))
 
-	s.bizevents.Send(ctx, bizevents.TypePaymentCompleted, map[string]any{
-		"paymentId":            payment.ID,
-		"invoiceId":            invoiceID,
-		"customerId":           customerID,
-		"amount":               amount,
-		"currency":             currency,
-		"method":               method,
-		"gatewayTransactionId": payment.GatewayTransactionID,
-		"status":               payment.Status,
-	})
 	s.logger.InfoContext(ctx, "payment completed",
 		"payment.id", payment.ID, "invoice.id", invoiceID, "customer.id", customerID,
-		"amount", amount, "currency", currency, "method", method)
+		"amount", amount, "currency", currency, "method", method, "payment.status", payment.Status,
+		"gateway.transaction.id", payment.GatewayTransactionID)
 	writeJSON(w, http.StatusCreated, payment)
 }
 
@@ -329,7 +321,8 @@ func (s *server) createPayout(w http.ResponseWriter, r *http.Request) {
 			s.logger.ErrorContext(ctx, "could not store failed payout", "payout.id", payout.ID, "error", err.Error())
 		}
 		s.logger.ErrorContext(ctx, "payout failed at the payment gateway",
-			"payout.id", payout.ID, "claim.id", claimID, "customer.id", customerID, "amount", amount, "error", gwErr.Error())
+			"payout.id", payout.ID, "claim.id", claimID, "customer.id", customerID, "amount", amount,
+			"currency", currency, "payout.status", payout.Status, "error", gwErr.Error())
 		writeJSON(w, http.StatusBadGateway, map[string]any{
 			"error":    "payment gateway failure",
 			"detail":   gwErr.Error(),
@@ -350,17 +343,9 @@ func (s *server) createPayout(w http.ResponseWriter, r *http.Request) {
 	s.metrics.paymentAmount.Record(ctx, amount, metric.WithAttributes(
 		attribute.String("method", method), attribute.String("currency", currency)))
 
-	s.bizevents.Send(ctx, bizevents.TypePayoutCompleted, map[string]any{
-		"payoutId":             payout.ID,
-		"claimId":              claimID,
-		"customerId":           customerID,
-		"amount":               amount,
-		"currency":             currency,
-		"gatewayTransactionId": payout.GatewayTransactionID,
-		"status":               payout.Status,
-	})
 	s.logger.InfoContext(ctx, "payout completed",
-		"payout.id", payout.ID, "claim.id", claimID, "customer.id", customerID, "amount", amount, "currency", currency)
+		"payout.id", payout.ID, "claim.id", claimID, "customer.id", customerID, "amount", amount, "currency", currency,
+		"payout.status", payout.Status, "gateway.transaction.id", payout.GatewayTransactionID)
 	writeJSON(w, http.StatusCreated, payout)
 }
 

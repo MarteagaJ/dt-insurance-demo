@@ -18,9 +18,9 @@ Everything is configured with environment variables or Helm values. No code chan
 | Java services (customer-core, customer-management, customer-self-service, policy-management) | ✅ **Primary.** Spring MVC, RestTemplate, JDBC (H2/Postgres), JMS/ActiveMQ, WebSocket, JVM metrics, memory and CPU profiling, exceptions | Optional: OTel Java agent bundled in the image (`OTEL_AUTO_INSTRUMENTATION=true`). OTel API used to tag `feature_flag.key` | Business events (capture rules), log enrichment, release detection |
 | Embedded ActiveMQ (in policy-management) | ✅ JMS producer/consumer spans, broker runs inside the monitored JVM | via OTel Java agent in OTel-only mode | JMX metrics via the ActiveMQ/JMX extension |
 | risk-management-server (Node, gRPC, STOMP) | ✅ **Primary.** gRPC server, Node runtime metrics, crashes | Optional `@opentelemetry/auto-instrumentations-node` | Process crash detection (`risk.processCrash`) |
-| quote-rating-service, feature-flag-service (Node) | ✅ **Primary.** Express, outbound HTTP, event-loop and CPU | ✅ Custom metrics `quotes.generated`, `quotes.premium`; optional auto-instrumentation; bizevents via API | |
+| quote-rating-service, feature-flag-service (Node) | ✅ **Primary.** Express, outbound HTTP, event-loop and CPU | ✅ Custom metrics `quotes.generated`, `quotes.premium`; optional auto-instrumentation; quote business fields on spans and logs | |
 | fraud-detection-service (.NET 8) | ✅ **Primary.** ASP.NET Core, HttpClient, CLR metrics, exceptions | ✅ Custom metrics `fraud.score`, `fraud.decisions`; optional OTel tracing | |
-| claims-service (Python / FastAPI) | ⚠️ Process and container metrics only; **no automatic code-level tracing for Python** | ✅ **Required and implemented**: traces (FastAPI, httpx, SQLAlchemy), metrics, logs, bizevents | |
+| claims-service (Python / FastAPI) | ⚠️ Process and container metrics only; **no automatic code-level tracing for Python** | ✅ **Required and implemented**: traces (FastAPI, httpx, SQLAlchemy), metrics, logs (with claim business fields) | |
 | billing-service, payment-gateway-mock (Go) | ⚠️ Possible (binaries are dynamically linked and unstripped so OneAgent can inject), but OTel is the designed primary source | ✅ **Implemented**: traces (`otelhttp`), metrics, logs (`otelslog`), bizevents | Third-party latency/failure analysis |
 | Frontends (React/Vue served by nginx) and web-gateway (nginx) | ✅ nginx module: server-side spans and **automatic RUM JavaScript injection** | — (browser OTel not used) | RUM / Experience: user sessions, JS errors, Core Web Vitals, Session Replay |
 | PostgreSQL | ⚠️ Process and container metrics; DB statements show up from the calling services' spans | — | **PostgreSQL extension** (via ActiveGate) for DB-side metrics |
@@ -40,14 +40,13 @@ component propagates W3C `traceparent`.
 
 | Variable | Used by | Notes |
 |---|---|---|
-| `DT_ENV_URL` | OTel export, events, bizevents | `https://<env-id>.live.dynatrace.com`. Managed: `https://<host>/e/<env-id>`. Use the classic `live` URL, not `apps`, with no trailing slash |
-| `DT_API_TOKEN` | OTel export, events, bizevents | **Platform token** (`dt0s16…`, recommended): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. **Classic token** (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The services pick `Bearer` or `Api-Token` from the prefix (override with `DT_API_TOKEN_TYPE=platform\|classic`) |
+| `DT_ENV_URL` | OTel export, events | `https://<env-id>.live.dynatrace.com`. Managed: `https://<host>/e/<env-id>`. Use the classic `live` URL, not `apps`, with no trailing slash |
+| `DT_API_TOKEN` | OTel export, events | **Platform token** (`dt0s16…`, recommended): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`. **Classic token** (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`. The services pick `Bearer` or `Api-Token` from the prefix (override with `DT_API_TOKEN_TYPE=platform\|classic`) |
 | `OTEL_EXPORT_TARGET` | OTel | `auto` (default), `dynatrace`, `collector`, `none` |
 | `OTEL_COLLECTOR_ENDPOINT` | OTel | e.g. `http://bindplane-agent:4318` or `http://otel-collector:4317` |
 | `OTEL_COLLECTOR_PROTOCOL` | OTel | `http/protobuf` (default) or `grpc` |
 | `OTEL_COLLECTOR_HEADERS` | OTel | Optional `k=v,k2=v2` (for example a gateway key) |
 | `OTEL_AUTO_INSTRUMENTATION` | Java, Node, .NET | `true` = OTel-only mode (load OTel auto-instrumentation in place of OneAgent) |
-| `BIZEVENTS_ENABLED` | quote, claims, billing | `true` to send business events |
 | `DT_OPERATOR_TOKEN`, `DT_INGEST_TOKEN` | `deploy/dynatrace/install-operator.sh` | Operator token and data-ingest token. Scopes are in [deploy/dynatrace/README.md](../deploy/dynatrace/README.md#tokens-and-scopes) |
 | `DT_TAGS`, `DT_RELEASE_VERSION`, `DT_RELEASE_PRODUCT`, `DT_RELEASE_STAGE` | OneAgent | Already set by compose/Helm: tags each process group with `dt-insurance-demo-service:<name>` and enables release detection |
 
@@ -151,7 +150,8 @@ compose and Helm, so *Releases* shows each version, and a version bump shows up 
   CPU-hotspot demo: open the method-level hotspots during the spike.
 - **OTel (implemented):** quote-rating exports `quotes.generated` (counter, by `product`) and `quotes.premium` (histogram) whenever the target ≠ `none`,
   even with OneAgent active (metrics don't duplicate). Traces come from OneAgent unless `OTEL_AUTO_INSTRUMENTATION=true`.
-- **Business events (implemented):** `com.lakesidemutual.quote.generated` via `/api/v2/bizevents/ingest` (every `/rate`, and 10% of estimates).
+- **Business context:** every estimate and rating puts `quote.*` fields (product, premium, risk band, territory, …) on the span and the
+  request log line. Dynatrace captures business events from those; the service sends none ([ARCHITECTURE §6.5](ARCHITECTURE.md#65-business-events)).
 - **Flag events (implemented):** every toggle sends `CUSTOM_CONFIGURATION` to `/api/v2/events/ingest`, attached to the affected service's process
   group through `DT_EVENT_ENTITY_SELECTOR` (default `type(PROCESS_GROUP),tag("dt-insurance-demo-service:{service}")`, which matches the `DT_TAGS` every
   pod carries). Davis then lists the flag change as part of the problem's root-cause context. The control panel shows each event's delivery result.
@@ -166,7 +166,7 @@ OneAgent sees the Python process and container but does not auto-instrument Pyth
 | Traces | FastAPI server spans, httpx client spans to policy-management / fraud / billing (with `traceparent`, so they join the OneAgent PurePaths of the Java/.NET/Go services), SQLAlchemy DB spans. Attributes: `claim.id`, `claim.type`, `claim.amount`, `policy.id`, `customer.id`, `feature_flag.key` |
 | Metrics | `claims.submitted` (by claim_type, decision), `claims.amount`, `claims.processing.duration`, all delta temporality |
 | Logs | OTLP log export, plus JSON stdout with `trace_id`/`span_id` (OneAgent log monitoring also collects stdout; turn one off if you see duplicates) |
-| Bizevents | `com.lakesidemutual.claim.submitted`, `com.lakesidemutual.claim.decided` |
+| Business context | `claim … received` / `claim … decided` log lines with `claim.*` fields (status, fraud score, payout); business events are captured from them in Dynatrace |
 
 Set `DT_ENV_URL` and `DT_API_TOKEN` (or `OTEL_COLLECTOR_ENDPOINT`) and it works. The problem patterns `claims.errorRate` and
 `claims.slowDocumentProcessing` are visible as failed spans with recorded exceptions and as a slow `claims.document_processing` child span.
@@ -180,13 +180,13 @@ Set `DT_ENV_URL` and `DT_API_TOKEN` (or `OTEL_COLLECTOR_ENDPOINT`) and it works.
 ### 4.7 billing-service and payment-gateway-mock (Go): OpenTelemetry primary
 
 - **OTel (implemented):** `otelhttp` server and client spans (billing → gateway is a clean "third-party" dependency), metrics `billing.payments`,
-  `billing.payment.amount`, `billing.gateway.duration`, slog JSON logs with trace context plus the OTLP log bridge, and bizevents
-  `payment.completed` / `payout.completed`.
+  `billing.payment.amount`, `billing.gateway.duration`, slog JSON logs with trace context plus the OTLP log bridge,
+  including the business log lines `invoice created`, `payment completed`, `payment failed at the payment gateway` and `payout completed`.
 - **OneAgent:** the binaries are built with `CGO_ENABLED=1` and left unstripped, so OneAgent *can* auto-instrument them too. Pick one source
   of traces per service: either keep OTel (default) and disable OneAgent Go monitoring for these process groups
   (*Settings → Preferences → OneAgent features → Go*), or set `OTEL_EXPORT_TARGET=none` on them and let OneAgent trace them.
 - `billing.gatewayLatency` and `billing.gatewayFailures` make the gateway slow or failing. Davis attributes the impact to the external dependency,
-  and the failed `payment.completed` bizevents quantify business impact (revenue not collected).
+  and the failed payments in the Premium collection business flow quantify business impact (revenue not collected).
 
 ### 4.8 Frontends and web-gateway (nginx): Real User Monitoring
 

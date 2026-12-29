@@ -111,7 +111,6 @@ OTEL_COLLECTOR_ENDPOINT: {{ $v.otel.collectorEndpoint | default "" | quote }}
 OTEL_COLLECTOR_PROTOCOL: {{ $v.otel.collectorProtocol | default "http/protobuf" | quote }}
 OTEL_COLLECTOR_METRICS_TEMPORALITY: {{ $v.otel.collectorMetricsTemporality | default "" | quote }}
 OTEL_AUTO_INSTRUMENTATION: {{ $v.otel.autoInstrumentation | toString | quote }}
-BIZEVENTS_ENABLED: {{ $v.bizevents.enabled | toString | quote }}
 FLAG_SERVICE_URL: "http://feature-flag-service:8200"
 FLAG_POLL_INTERVAL_SECONDS: {{ $v.featureFlagService.pollIntervalSeconds | default 5 | toString | quote }}
 {{- end -}}

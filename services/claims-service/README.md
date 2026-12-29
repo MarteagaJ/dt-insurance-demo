@@ -46,7 +46,7 @@ status `pending` and the reason in `statusReason`.
 | `CLAIMS_CURRENCY` | `CHF` | |
 | `APP_VERSION`, `DEPLOYMENT_ENV` | `1.0.0`, `demo` | resource attributes |
 | `LOG_FORMAT`, `LOG_LEVEL` | `json`, `INFO` | `text` for local development |
-| `DT_ENV_URL`, `DT_API_TOKEN`, `BIZEVENTS_ENABLED` | | bizevents and the `dynatrace` OTel target |
+| `DT_ENV_URL`, `DT_API_TOKEN` | | the `dynatrace` OTel target |
 | `OTEL_EXPORT_TARGET`, `OTEL_COLLECTOR_ENDPOINT`, `OTEL_COLLECTOR_PROTOCOL`, `OTEL_COLLECTOR_HEADERS`, `OTEL_COLLECTOR_METRICS_TEMPORALITY` | | see §6.2 |
 | `OTEL_EXPORTER_OTLP_*`, `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_SERVICE_NAME` | | standard OTel escape hatch |
 
@@ -64,8 +64,10 @@ status `pending` and the reason in `statusReason`.
 * **Metrics**: `claims.submitted` (counter: `claim_type`, `decision`), `claims.amount` (histogram),
   `claims.processing.duration` (histogram, ms).
 * **Logs**: JSON on stdout with `trace_id`/`span_id`. Log records are also exported via the OTel log bridge.
-* **Business events**: `com.lakesidemutual.claim.submitted` and `com.lakesidemutual.claim.decided` go to
-  `{DT_ENV_URL}/api/v2/bizevents/ingest`. Sends are asynchronous and failures never affect the request.
+* **Business context**: the `claim … received` and `claim … decided` log lines (and the spans) carry `claim.*` fields:
+  id, type, amount, currency, status, reason, fraud score and decision, payout id and status, processing time, plus
+  `policy.id` and `customer.id`. The service sends no business events: Dynatrace captures them from these logs and spans
+  ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
 
 ## Problem patterns
 

@@ -6,22 +6,15 @@ const express = require('express');
 const api = require('@opentelemetry/api');
 const log = require('./lib/logger');
 const { FlagClient } = require('./lib/flag-client');
-const { BizEventSender } = require('./lib/bizevents');
 const { rateQuote, ValidationError } = require('./lib/rating');
 const { lookupCustomer } = require('./lib/customer-core');
 const otel = require('./otel'); // already loaded via --require; cached module gives access to shutdown()
 
 const SERVICE_NAME = 'quote-rating-service';
 const PORT = Number(process.env.PORT) || 8210;
-const ESTIMATE_BIZEVENT_SAMPLE_RATE = clampRate(process.env.ESTIMATE_BIZEVENT_SAMPLE_RATE, 0.1);
 const CPU_SPIKE_FLAG = 'quote.cpuSpike';
 const CPU_SPIKE_DEFAULT_ITERATIONS = 5e7;
 const CPU_SPIKE_MAX_ITERATIONS = 2e9;
-
-function clampRate(value, def) {
-  const n = Number(value);
-  return Number.isFinite(n) && value !== undefined && value !== '' ? Math.min(1, Math.max(0, n)) : def;
-}
 
 // --- telemetry -------------------------------------------------------------------------------
 const meter = api.metrics.getMeter(SERVICE_NAME, require('./package.json').version);
@@ -36,7 +29,6 @@ const quotesPremium = meter.createHistogram('quotes.premium', {
 });
 
 const flags = new FlagClient();
-const bizevents = new BizEventSender({ source: `lakeside-mutual/${SERVICE_NAME}` });
 
 // --- problem pattern: quote.cpuSpike ----------------------------------------------------------
 // A deliberately synchronous "actuarial simulation" that blocks the Node event loop for every
@@ -67,24 +59,32 @@ function recordQuote(quote, channel) {
   quotesPremium.record(quote.annualPremium, attrs);
 }
 
-function emitQuoteBizEvent(quote, channel, extra = {}) {
-  bizevents.send('com.lakesidemutual.quote.generated', {
-    quoteId: quote.quoteId,
-    channel,
-    product: quote.product,
-    insuranceType: quote.insuranceType,
-    monthlyPremium: quote.monthlyPremium,
-    annualPremium: quote.annualPremium,
-    currency: quote.currency,
-    riskScore: quote.riskScore,
-    riskBand: quote.riskBand,
-    coverageAmount: quote.coverageAmount,
-    deductible: quote.deductible,
-    age: quote.age,
-    ageBand: quote.ageBand,
-    territory: quote.territory,
+// Business context of a generated quote, as span attributes and fields on the request log line. The service sends
+// no business events itself: Dynatrace captures them from these spans and logs (OneAgent capture rules or OpenPipeline
+// extraction), see docs/ARCHITECTURE.md §6.5.
+function describeQuote(req, quote, channel, extra = {}) {
+  const fields = {
+    'quote.id': quote.quoteId,
+    'quote.channel': channel,
+    'quote.product': quote.product,
+    'quote.insurance_type': quote.insuranceType,
+    'quote.monthly_premium': quote.monthlyPremium,
+    'quote.annual_premium': quote.annualPremium,
+    'quote.currency': quote.currency,
+    'quote.risk_score': quote.riskScore,
+    'quote.risk_band': quote.riskBand,
+    'quote.coverage_amount': quote.coverageAmount,
+    'quote.deductible': quote.deductible,
+    'quote.age_band': quote.ageBand,
+    'quote.territory': quote.territory,
     ...extra,
-  });
+  };
+  for (const key of Object.keys(fields)) {
+    if (fields[key] === undefined || fields[key] === null) delete fields[key];
+  }
+  const span = api.trace.getActiveSpan();
+  if (span) span.setAttributes(fields);
+  req.log.quote = fields;
 }
 
 // --- app -------------------------------------------------------------------------------------
@@ -107,6 +107,7 @@ app.use((req, res, next) => {
       'http.status_code': res.statusCode,
       'duration_ms': Math.round(durationMs * 10) / 10,
       ...(req.log.cpuSpikeMs !== undefined ? { 'feature_flag.key': CPU_SPIKE_FLAG, cpu_spike_ms: Math.round(req.log.cpuSpikeMs) } : {}),
+      ...(req.log.quote || {}),
     });
   });
   next();
@@ -131,9 +132,7 @@ app.get('/api/quotes/estimate', (req, res, next) => {
       existingPolicies: q.existingPolicies,
     });
     recordQuote(quote, 'estimate');
-    if (Math.random() < ESTIMATE_BIZEVENT_SAMPLE_RATE) {
-      emitQuoteBizEvent(quote, 'estimate', { sampleRate: ESTIMATE_BIZEVENT_SAMPLE_RATE });
-    }
+    describeQuote(req, quote, 'estimate');
     res.json(quote);
   } catch (err) {
     next(err);
@@ -166,9 +165,9 @@ app.post('/api/quotes/rate', async (req, res, next) => {
     });
     if (body.customerId) quote.customerId = String(body.customerId);
     recordQuote(quote, 'rate');
-    emitQuoteBizEvent(quote, 'rate', {
-      customerId: body.customerId ? String(body.customerId) : undefined,
-      customerData,
+    describeQuote(req, quote, 'rate', {
+      'customer.id': body.customerId ? String(body.customerId) : undefined,
+      'quote.customer_data': customerData,
     });
     res.json(quote);
   } catch (err) {
@@ -217,7 +216,7 @@ async function shutdown(signal) {
   server.close();
   const force = setTimeout(() => process.exit(0), 5000);
   force.unref();
-  await Promise.allSettled([bizevents.shutdown(), otel.shutdown()]);
+  await Promise.allSettled([otel.shutdown()]);
   process.exit(0);
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));

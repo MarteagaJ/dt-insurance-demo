@@ -37,7 +37,7 @@ DynaKube secret format). The app token can be a platform token (recommended) or 
 |---|---|---|
 | **Operator token** (`apiToken` in Secret `dynatrace/dynakube`) | Dynatrace Operator: downloads OneAgent/ActiveGate, creates ActiveGate tokens, registers the cluster | `Create ActiveGate tokens` (`activeGateTokenManagement.create`), `Read entities` (`entities.read`), `Read settings` (`settings.read`), `Write settings` (`settings.write`), `Access problem and event feed, metrics, and topology` (`DataExport`), `PaaS integration - Installer download` (`InstallerDownload`). Use the **Kubernetes: Dynatrace Operator** token template in *Access tokens*. |
 | **Data ingest token** (`dataIngestToken` in Secret `dynatrace/dynakube`) | Metric/log ingest through the ActiveGate and OneAgent, the operator's `telemetryIngest` collector | `Ingest metrics` (`metrics.ingest`), `Ingest logs` (`logs.ingest`), `Ingest OpenTelemetry traces` (`openTelemetryTrace.ingest`). Template: **Kubernetes: Data Ingest**. |
-| **App token** (`DT_API_TOKEN`, Helm `dynatrace.apiToken`, docs/ARCHITECTURE.md §6.6) | The services: direct OTLP export, feature-flag change events, business events | **Platform token** (`dt0s16…`, recommended, sent as `Bearer`): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. Or a classic token (`dt0c01…`, sent as `Api-Token`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The services detect the type from the prefix. |
+| **App token** (`DT_API_TOKEN`, Helm `dynatrace.apiToken`, docs/ARCHITECTURE.md §6.6) | The services: direct OTLP export, feature-flag change events | **Platform token** (`dt0s16…`, recommended, sent as `Bearer`): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`. Or a classic token (`dt0c01…`, sent as `Api-Token`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`. The services detect the type from the prefix. |
 
 How the OTel side fits in:
 
@@ -45,7 +45,7 @@ How the OTel side fits in:
   also send OTel traces/metrics/logs with the app token (`OTEL_EXPORT_TARGET=auto` resolves to `dynatrace`).
   OneAgent and OTel spans join the same distributed traces through W3C trace context.
 * **Collector mode**: set the chart's `otel.collectorEndpoint`. The app then needs no OTLP scopes (only
-  `events.ingest` and `bizevents.ingest` for events), and the collector holds a token with the three ingest
+  `events.ingest` for flag-change events), and the collector holds a token with the three ingest
   scopes: the Dynatrace OTel Collector (`deploy/otel-collector`), BindPlane, or the operator-managed
   `telemetryIngest` collector (commented block in `dynakube-cloudnative.yaml`, uses the data ingest token,
   endpoint `http://dynakube-telemetry-ingest.dynatrace.svc:4318`).

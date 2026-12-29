@@ -75,7 +75,7 @@ in *Access tokens* / *Platform tokens*; they keep the values.
 |---|---|---|
 | Operator token → `TF_VAR_dt_operator_token` | classic `dt0c01` | template **Kubernetes: Dynatrace Operator** |
 | Data ingest token → `TF_VAR_dt_ingest_token` | classic `dt0c01` | template **Kubernetes: Data Ingest** |
-| App token → `TF_VAR_dt_api_token` | platform `dt0s16` (recommended) or classic | `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest` (the owner's IAM policies must allow them) |
+| App token → `TF_VAR_dt_api_token` | platform `dt0s16` (recommended) or classic | `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest` (the owner's IAM policies must allow them) |
 
 The user supplies them either as `export TF_VAR_...` in the shell that runs Terraform, or in a git-ignored
 `deploy/aws/ec2-k3s/dynatrace.auto.tfvars` they write themselves. Terraform stores them in SSM (SecureString) and,
@@ -138,7 +138,8 @@ sudo -E kubectl -n lakeside-mutual get pods             # all Running, Java back
    * the host and the Kubernetes cluster (named after `name`) appear; workloads in `lakeside-mutual`;
    * services for every backend (OneAgent for Java/Node/.NET/nginx, OTel for the Python claims and Go billing
      services) with distributed traces that cross both;
-   * business events `com.lakesidemutual.*` (`fetch bizevents | filter startsWith(event.type, "com.lakesidemutual")`);
+   * business events `lakeside-mutual.*` once the capture config in `business-observability/` is applied
+     (`fetch bizevents | filter startsWith(event.provider, "lakeside-mutual.")`; the services send none themselves);
    * flip one problem flag in the control panel and confirm the panel shows the event as delivered; switch it off
      again.
    Query with dtctl where useful, e.g.

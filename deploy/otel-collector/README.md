@@ -12,9 +12,9 @@ credentials, batches, enriches and can filter or redact. The switch is one varia
 | `OTEL_COLLECTOR_HEADERS` | optional `k=v,k2=v2` headers, e.g. a BindPlane or gateway auth key |
 | `OTEL_COLLECTOR_METRICS_TEMPORALITY` | leave empty (delta). Set `cumulative` only if the collector converts with `cumulativetodelta` |
 
-Flag-change events (`events.ingest`) and business events (`bizevents.ingest`) always go directly to
-`DT_ENV_URL`, so keep `DT_ENV_URL` / `DT_API_TOKEN` set on the services if you want them; that token then
-only needs those two scopes.
+Flag-change events (`events.ingest`) always go directly to `DT_ENV_URL`, so keep `DT_ENV_URL` / `DT_API_TOKEN`
+set on the services if you want them; that token then only needs that scope. (The services send no business
+events: Dynatrace captures them from spans, logs and RUM user events.)
 
 ## Files
 

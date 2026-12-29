@@ -25,7 +25,6 @@ telemetry.setup_logging()
 EXPORT_CONFIG = telemetry.setup_telemetry()
 
 from . import db  # noqa: E402  (after telemetry so engine creation is logged in the right format)
-from .bizevents import CLAIM_DECIDED, CLAIM_SUBMITTED, bizevents  # noqa: E402
 from .flags import flags  # noqa: E402
 
 log = logging.getLogger("claims")
@@ -76,18 +75,16 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=db.init_db, name="db-init", daemon=True).start()
     flags.start()
     log.info(
-        "claims-service %s starting on port %d (db=%s, bizevents=%s, flags=%s)",
+        "claims-service %s starting on port %d (db=%s, flags=%s)",
         config.APP_VERSION,
         config.PORT,
         db.describe_engine(),
-        bizevents.describe(),
         config.FLAG_SERVICE_URL,
     )
     try:
         yield
     finally:
         await flags.stop()
-        await bizevents.close()
         await app.state.http.aclose()
         telemetry.shutdown_telemetry()
 
@@ -230,18 +227,9 @@ async def submit_claim(req: ClaimRequest):
         "customer.id": req.customerId,
     }
     server_span.set_attributes(attrs)
-    log.info("claim %s received", claim_id, extra=attrs)
-    bizevents.send(
-        CLAIM_SUBMITTED,
-        {
-            "claimId": claim_id,
-            "customerId": req.customerId,
-            "policyId": req.policyId,
-            "claimType": req.claimType,
-            "amount": req.amount,
-            "currency": config.CLAIMS_CURRENCY,
-        },
-    )
+    # Business steps are logged (and on the spans) with their business fields. The service sends no business events
+    # itself: Dynatrace captures them from these logs and spans (docs/ARCHITECTURE.md §6.5).
+    log.info("claim %s received", claim_id, extra={**attrs, "claim.currency": config.CLAIMS_CURRENCY})
 
     with tracer.start_as_current_span("claims.process", attributes=attrs) as process_span:
         # 1. Verify the policy with policy-management-backend.
@@ -333,24 +321,23 @@ async def submit_claim(req: ClaimRequest):
         server_span.set_attribute("claim.status", claim.status)
 
     _record_metrics(req.claimType, claim.status, req.amount, started)
-    log.info("claim %s decided: %s (%s)", claim_id, claim.status, claim.status_reason, extra={**attrs, "claim.status": claim.status})
-    bizevents.send(
-        CLAIM_DECIDED,
-        {
-            "claimId": claim_id,
-            "customerId": req.customerId,
-            "policyId": req.policyId,
-            "claimType": req.claimType,
-            "amount": req.amount,
-            "currency": config.CLAIMS_CURRENCY,
-            "status": claim.status,
-            "reason": claim.status_reason,
-            "fraudScore": claim.fraud_score,
-            "fraudDecision": claim.fraud_decision,
-            "payoutId": claim.payout_id,
-            "payoutStatus": claim.payout_status,
-            "processingMs": round((time.perf_counter() - started) * 1000.0, 1),
-        },
+    decided = {
+        **attrs,
+        "claim.currency": config.CLAIMS_CURRENCY,
+        "claim.status": claim.status,
+        "claim.reason": claim.status_reason,
+        "claim.fraud_score": claim.fraud_score,
+        "claim.fraud_decision": claim.fraud_decision,
+        "claim.payout_id": claim.payout_id,
+        "claim.payout_status": claim.payout_status,
+        "claim.processing_ms": round((time.perf_counter() - started) * 1000.0, 1),
+    }
+    log.info(
+        "claim %s decided: %s (%s)",
+        claim_id,
+        claim.status,
+        claim.status_reason,
+        extra={k: v for k, v in decided.items() if v is not None},
     )
     return claim.to_dict()
 

@@ -13,7 +13,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/bizevents"
 	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/flags"
 	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/gateway"
 	"github.com/marteagaj/dt-insurance-demo/services/billing-service/internal/store"
@@ -78,12 +77,11 @@ func main() {
 	logger.Info("payment gateway configured", "url", gatewayURL)
 
 	srv := &server{
-		store:     st,
-		gateway:   gateway.New(gatewayURL, metrics.gatewayDuration),
-		flags:     flagClient,
-		metrics:   metrics,
-		bizevents: bizevents.NewFromEnv(serviceName, logger),
-		logger:    logger,
+		store:   st,
+		gateway: gateway.New(gatewayURL, metrics.gatewayDuration),
+		flags:   flagClient,
+		metrics: metrics,
+		logger:  logger,
 	}
 
 	port := envOr("PORT", "8240")

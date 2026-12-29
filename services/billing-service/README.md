@@ -35,7 +35,7 @@ Payment rules:
 | `FLAG_SERVICE_URL` / `FLAG_POLL_INTERVAL_SECONDS` | `http://feature-flag-service:8200` / `5` | Feature-flag client |
 | `APP_VERSION` / `DEPLOYMENT_ENV` | `dev` / `demo` | `service.version` / `deployment.environment` |
 | `LOG_FORMAT` | `json` | `json` or `text` |
-| `DT_ENV_URL`, `DT_API_TOKEN`, `OTEL_*`, `BIZEVENTS_ENABLED` | | See [Observability](#observability) |
+| `DT_ENV_URL`, `DT_API_TOKEN`, `OTEL_*` | | See [Observability](#observability) |
 
 With Postgres the service waits up to two minutes for the database, creates the `billing` database if it is missing,
 and creates the `invoices`, `payments` and `payouts` tables (`CREATE TABLE IF NOT EXISTS`).
@@ -78,9 +78,10 @@ Code lives in `internal/telemetry` (duplicated in payment-gateway-mock, so each 
 
   `otelhttp` also records the standard HTTP server and client metrics.
 * **Logs**: `log/slog` JSON on stdout with `trace_id` and `span_id`, plus the OTel log bridge (`otelslog`) when the target is not `none`.
-* **Business events** (§6.5): `com.lakesidemutual.payment.completed` and `com.lakesidemutual.payout.completed` are posted as a
-  CloudEvents batch to `{DT_ENV_URL}/api/v2/bizevents/ingest` when `BIZEVENTS_ENABLED=true` and DT credentials are set.
-  Sending is asynchronous; failures are logged and never affect the request.
+* **Business context** (§6.5): the log lines `invoice created`, `payment completed`, `payment failed at the payment gateway`,
+  `payout completed` and `payout failed at the payment gateway` carry `payment.id` / `payout.id`, `invoice.id`, `claim.id`,
+  `customer.id`, `amount`, `currency`, `method` and the status. The service sends no business events: Dynatrace captures them
+  from these logs and spans ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
 
 ### OneAgent and OpenTelemetry
 

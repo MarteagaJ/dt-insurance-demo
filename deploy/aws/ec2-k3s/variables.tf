@@ -152,7 +152,7 @@ variable "dt_ingest_token" {
 }
 
 variable "dt_api_token" {
-  description = "App token. Platform token (dt0s16..., recommended): openpipeline:traces:ingest, openpipeline:metrics:ingest, openpipeline:logs:ingest, openpipeline:events.davis:ingest, openpipeline:bizevents:ingest. Or classic (dt0c01...): openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest, bizevents.ingest."
+  description = "App token. Platform token (dt0s16..., recommended): openpipeline:traces:ingest, openpipeline:metrics:ingest, openpipeline:logs:ingest, openpipeline:events.davis:ingest. Or classic (dt0c01...): openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest."
   type        = string
   default     = ""
   sensitive   = true

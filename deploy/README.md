@@ -51,7 +51,7 @@ scripts/smoke_test.py                  end-to-end check against any deployment
 | Credential | Used by | Scopes |
 |---|---|---|
 | `DT_ENV_URL` | everything | `https://<env-id>.live.dynatrace.com` (classic URL, no trailing slash) |
-| `DT_API_TOKEN` (app token) | services: OTel direct export, flag-change events, bizevents | Platform token (`dt0s16…`): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. Classic token (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest` |
+| `DT_API_TOKEN` (app token) | services: OTel direct export, flag-change events | Platform token (`dt0s16…`): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`. Classic token (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest` |
 | Operator token | Dynatrace Operator (k8s) | see [dynatrace/README.md](dynatrace/README.md#tokens-and-scopes) |
 | Data ingest token | Operator / ActiveGate / telemetryIngest | `metrics.ingest`, `logs.ingest`, `openTelemetryTrace.ingest` |
 
@@ -129,7 +129,7 @@ Without OneAgent, set `OTEL_AUTO_INSTRUMENTATION=true` for the OTel-only mode.
 ## Always-on checklist
 
 * Images public (or pull secret set), tag pinned for releases.
-* `DT_API_TOKEN` includes `events.ingest` (flag events -> Davis root cause) and `bizevents.ingest`.
+* `DT_API_TOKEN` includes `events.ingest` (flag events -> Davis root cause).
 * Operator + DynaKube installed **before** the app (or `kubectl rollout restart deploy` afterwards).
 * Restrict the exposed ports (`ALLOWED_CIDRS` on EKS; on EC2 `dynatrace_vpn_gateways` plus `allowed_cidrs`).
 * Problem patterns are all off by default; drive them from the control panel (gateway port 8003 / service port 8083 /

@@ -14,7 +14,7 @@
 # http://localhost:8000 for the full experience.
 #
 # Optional env:
-#   DT_ENV_URL / DT_API_TOKEN / OTEL_* / BIZEVENTS_ENABLED   passed through (docs/ARCHITECTURE.md §6)
+#   DT_ENV_URL / DT_API_TOKEN / OTEL_*   passed through (docs/ARCHITECTURE.md §6)
 #   WITH_ADMIN=true        also start spring-boot-admin (:9000)
 #   NO_FRONTENDS=true      skip the three npm dev servers
 #   WAIT_TIMEOUT=240       seconds to wait for the Java backends
@@ -111,7 +111,6 @@ export LOG_FORMAT="${LOG_FORMAT:-text}"
 export DT_RELEASE_VERSION="$APP_VERSION" DT_RELEASE_PRODUCT=lakeside-mutual DT_RELEASE_STAGE="${DT_RELEASE_STAGE:-local}"
 export OTEL_EXPORT_TARGET="${OTEL_EXPORT_TARGET:-auto}"
 export OTEL_AUTO_INSTRUMENTATION="${OTEL_AUTO_INSTRUMENTATION:-false}"
-export BIZEVENTS_ENABLED="${BIZEVENTS_ENABLED:-true}"
 export FLAG_SERVICE_URL="http://localhost:8200"
 export FLAG_POLL_INTERVAL_SECONDS="${FLAG_POLL_INTERVAL_SECONDS:-5}"
 export CUSTOMERCORE_BASEURL="http://localhost:8110"
@@ -263,7 +262,7 @@ selected() { local x; for x in "${SELECTED[@]}"; do [[ "$x" == "$1" ]] && return
 
 info "logs: $LOG_DIR   data: $DATA_DIR"
 [[ -n "${DT_ENV_URL:-}" ]] && info "Dynatrace: $DT_ENV_URL (OTEL_EXPORT_TARGET=$OTEL_EXPORT_TARGET)" \
-  || info "DT_ENV_URL not set: OTel export, events and bizevents are off (host OneAgent still works)."
+  || info "DT_ENV_URL not set: OTel export and events are off (host OneAgent still works)."
 
 # Wave 1: no dependencies. Wave 2: the ActiveMQ broker (policy-management-backend) and customer-core
 # must be up before the self-service backend and risk server connect.

@@ -133,10 +133,11 @@ The resolved target and endpoint are logged at startup; the token never is.
 
 ### Business events
 
-With `BIZEVENTS_ENABLED=true` and DT credentials, `com.lakesidemutual.quote.generated` CloudEvents are sent to
-`{DT_ENV_URL}/api/v2/bizevents/ingest` (source `lakeside-mutual/quote-rating-service`): for every `/rate` and for a 10%
-sample of estimates (`data.channel` tells them apart, `data.sampleRate` is set on estimates). Events are batched every 2 s
-in the background; failures are logged (at most every 30 s) and never affect the request.
+The service sends no business events. Every estimate and rating puts the quote's business fields on the span and on the
+request log line: `quote.id`, `quote.channel` (`estimate` or `rate`), `quote.product`, `quote.insurance_type`,
+`quote.monthly_premium`, `quote.annual_premium`, `quote.currency`, `quote.risk_score`, `quote.risk_band`,
+`quote.coverage_amount`, `quote.deductible`, `quote.age_band`, `quote.territory`, and for ratings `customer.id`.
+Dynatrace captures business events from those ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
 
 `data`: `quoteId, channel, product, insuranceType, monthlyPremium, annualPremium, currency, riskScore, riskBand,
 coverageAmount, deductible, age, ageBand, territory`, plus `customerId` and `customerData` on `/rate`.
@@ -157,9 +158,7 @@ local development.
 | `CUSTOMERCORE_APIKEY` | `b318ad736c6c844b` | customer-core API key (bare key; `Bearer ` is added) |
 | `CUSTOMERCORE_TIMEOUT_MS` | `1500` | customer-core lookup timeout |
 | `QUOTE_CURRENCY` | `CHF` | Currency code on quotes |
-| `ESTIMATE_BIZEVENT_SAMPLE_RATE` | `0.1` | Share of estimates that send a bizevent |
 | `DT_ENV_URL`, `DT_API_TOKEN` | unset | Dynatrace environment and token |
-| `BIZEVENTS_ENABLED` | unset (off) | `true` to send business events |
 | `OTEL_EXPORT_TARGET`, `OTEL_COLLECTOR_*`, `OTEL_AUTO_INSTRUMENTATION` | see above | OpenTelemetry |
 | `OTEL_METRIC_EXPORT_INTERVAL` | `30000` | Metric export interval (ms) |
 | `APP_VERSION`, `DEPLOYMENT_ENV` | `1.0.0`, `demo` | Resource attributes |

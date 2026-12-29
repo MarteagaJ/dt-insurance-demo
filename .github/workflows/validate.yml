@@ -98,3 +98,16 @@ jobs:
                   ok = False
           sys.exit(0 if ok else 1)
           PY
+
+  no-code-sent-bizevents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Services send no business events (docs/ARCHITECTURE.md §6.5)
+        run: |
+          # Business events are captured in Dynatrace only (OneAgent capture rules, or OpenPipeline extraction from
+          # logs, spans or user events). Fail if service or frontend code calls an ingest API or the RUM bizevent API.
+          if git grep -n -I -i -E "bizevents/ingest|sendBizEvent|reportBizEvent|BizEventSender|dt_sdk.*biz" -- services load-generator; then
+            echo "::error::Code must not send business events; capture them in Dynatrace instead (docs/ARCHITECTURE.md §6.5)"
+            exit 1
+          fi

@@ -42,10 +42,10 @@ global:
 # ---------------------------------------------------------------------------
 dynatrace:
   envUrl: ""                 # https://<env-id>.live.dynatrace.com (no trailing slash, not the .apps URL)
-  # Classic token (dt0c01..., sent as Api-Token): openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest, bizevents.ingest
+  # Classic token (dt0c01..., sent as Api-Token): openTelemetryTrace.ingest, metrics.ingest, logs.ingest, events.ingest
   apiToken: ""
   # Platform token (dt0s16..., sent as Bearer) with openpipeline:traces:ingest, openpipeline:metrics:ingest,
-  # openpipeline:logs:ingest, openpipeline:events.davis:ingest, openpipeline:bizevents:ingest; or a classic token.
+  # openpipeline:logs:ingest, openpipeline:events.davis:ingest; or a classic token.
   # Use a pre-created Secret instead (keys DT_ENV_URL, DT_API_TOKEN, optional DT_API_TOKEN_TYPE, OTEL_COLLECTOR_HEADERS):
   #   kubectl -n lakeside-mutual create secret generic dt-creds --from-literal=DT_ENV_URL=... --from-literal=DT_API_TOKEN=...
   existingSecret: ""
@@ -71,8 +71,8 @@ otel:
   # Adds OTEL_RESOURCE_ATTRIBUTES with k8s.pod.name / k8s.namespace.name / k8s.node.name.
   k8sResourceAttributes: true
 
-bizevents:
-  enabled: true              # BIZEVENTS_ENABLED (needs envUrl + apiToken with bizevents.ingest)
+# Business events are not sent by the services: Dynatrace captures them from spans, logs and RUM user events
+# (OneAgent capture rules / OpenPipeline extraction), see docs/ARCHITECTURE.md §6.5 and business-observability/.
 
 # Application settings shared by several services (§3, §4).
 app:

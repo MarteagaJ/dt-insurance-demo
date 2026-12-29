@@ -137,11 +137,10 @@ You only set environment variables (or Helm values); the code already contains t
 | Variable | Purpose |
 |---|---|
 | `DT_ENV_URL` | `https://<env-id>.live.dynatrace.com` (Managed: `https://<host>/e/<env-id>`) |
-| `DT_API_TOKEN` | **Platform token** (`dt0s16…`, recommended): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`. Or a classic token (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The `Bearer`/`Api-Token` scheme is picked from the prefix |
+| `DT_API_TOKEN` | **Platform token** (`dt0s16…`, recommended): `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`. Or a classic token (`dt0c01…`): `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`. The `Bearer`/`Api-Token` scheme is picked from the prefix |
 | `OTEL_EXPORT_TARGET` | `auto` (default) · `dynatrace` · `collector` · `none` |
 | `OTEL_COLLECTOR_ENDPOINT` / `_PROTOCOL` / `_HEADERS` | Send OTLP to a collector (for example a BindPlane agent) instead of directly to Dynatrace |
 | `OTEL_AUTO_INSTRUMENTATION` | `true` loads OTel auto-instrumentation into the Java/Node/.NET services (OTel-only mode) |
-| `BIZEVENTS_ENABLED` | Send insurance business events (quotes, claims, payments) to Dynatrace |
 | `DT_RUM_SNIPPET` | Agentless RUM `<script>` tag injected by the gateway when no OneAgent is present |
 
 With `auto`, data goes to the collector if `OTEL_COLLECTOR_ENDPOINT` is set, otherwise to Dynatrace if both DT variables are set, otherwise nowhere.
@@ -165,7 +164,7 @@ The panel shows whether each flag-change event reached Dynatrace.
 | `fraud.slowScoring` | fraud-detection (.NET) | CPU-bound scoring | .NET CPU profiling |
 | `fraud.exceptionStorm` | fraud-detection (.NET) | Exceptions, some fatal | Exception analysis |
 | `billing.gatewayLatency` | payment gateway (Go) | Slow third-party gateway | Third-party dependency impact |
-| `billing.gatewayFailures` | payment gateway (Go) | 503s from the gateway | Business impact (failed payments, bizevents) |
+| `billing.gatewayFailures` | payment gateway (Go) | 503s from the gateway | Business impact (failed payments, Premium collection flow) |
 | `risk.processCrash` | risk-management (Node) | Process exits periodically | Process crashes, k8s restart events |
 | `frontend.jsErrors` | customer portal (React) | Uncaught JS errors | RUM error analysis, user impact |
 

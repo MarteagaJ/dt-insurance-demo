@@ -187,19 +187,18 @@ All flags are off by default.
 
 ## 6. Dynatrace and OpenTelemetry configuration contract
 
-### 6.1 Connection variables (shared by OneAgent context, OTel, events and bizevents)
+### 6.1 Connection variables (shared by OneAgent context, OTel and events)
 
 | Variable | Example | Meaning |
 |---|---|---|
 | `DT_ENV_URL` | `https://abc12345.live.dynatrace.com` | Dynatrace environment URL (SaaS; for Managed use `https://{domain}/e/{env-id}`). No trailing slash. Use the classic `live` URL, not `apps`. |
-| `DT_API_TOKEN` | `dt0s16.…` or `dt0c01.…` | **Platform token** (`dt0s16…`, sent as `Authorization: Bearer`) with `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`, `openpipeline:bizevents:ingest`; or a **classic access token** (`dt0c01…`, sent as `Authorization: Api-Token`) with `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`, `bizevents.ingest`. The scheme is detected from the prefix |
+| `DT_API_TOKEN` | `dt0s16.…` or `dt0c01.…` | **Platform token** (`dt0s16…`, sent as `Authorization: Bearer`) with `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest`, `openpipeline:events.davis:ingest`; or a **classic access token** (`dt0c01…`, sent as `Authorization: Api-Token`) with `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest`, `events.ingest`. The scheme is detected from the prefix |
 | `OTEL_EXPORT_TARGET` | `auto` (default) \| `dynatrace` \| `collector` \| `none` | Where OTel data goes |
 | `OTEL_COLLECTOR_ENDPOINT` | `http://bindplane-agent:4318` or `http://otel-collector:4317` | Base OTLP endpoint of an intermediary collector (BindPlane, Dynatrace OTel Collector, any OTLP collector) |
 | `OTEL_COLLECTOR_PROTOCOL` | `http/protobuf` (default) \| `grpc` | Protocol to the collector |
 | `OTEL_COLLECTOR_HEADERS` | `x-bindplane-key=abc` | Optional extra headers, W3C `key=value,key2=value2` |
 | `OTEL_AUTO_INSTRUMENTATION` | `false` (default) | Java/Node/.NET: load OTel auto-instrumentation (an "OTel-only" mode for environments without OneAgent) |
 | `DT_API_TOKEN_TYPE` | `auto` (default) \| `platform` \| `classic` | Overrides the token-prefix detection for the Authorization scheme |
-| `BIZEVENTS_ENABLED` | `true` | Send business events directly to `{DT_ENV_URL}/api/v2/bizevents/ingest` |
 
 ### 6.2 Resolution rules (identical in every language)
 
@@ -233,12 +232,22 @@ files `/var/lib/dynatrace/enrichment/dt_metadata.properties` and `dt_host_metada
 
 ### 6.5 Business events
 
-The quote-rating, claims and billing services send CloudEvents batches to `{DT_ENV_URL}/api/v2/bizevents/ingest` when `BIZEVENTS_ENABLED=true`
-and DT credentials are set. The send is asynchronous, failures are logged and never break the request, and the bizevent body is
-`{specversion:"1.0", source:"lakeside-mutual/<service>", type:"<event.type>", id, time, data:{...}}`.
-Event types: `com.lakesidemutual.quote.generated`, `com.lakesidemutual.claim.submitted`, `com.lakesidemutual.claim.decided`,
-`com.lakesidemutual.payment.completed`, `com.lakesidemutual.payout.completed`.
-For the Java policy flows the monitoring guide documents OneAgent business-event capture rules instead (no code).
+**No service sends business events.** There is no bizevents SDK, no call to `/api/v2/bizevents/ingest` and no RUM
+`sendBizEvent` anywhere in the code, and new code must not add one. Business events are created in Dynatrace only, by one
+of four capture methods:
+
+| Method | Where it is configured | Typical step |
+|---|---|---|
+| OneAgent business-event capture rules | `builtin:bizevents.http.incoming` / `.outgoing` | An HTTP request on a OneAgent-monitored process (request/response body fields) |
+| Extraction from logs | OpenPipeline logs pipeline, `bizevent` processor | A structured log line (`claim … decided`, `payment completed`) |
+| Extraction from spans | OpenPipeline spans pipeline, `bizevent` processor | A span with business attributes (`claim.id`, `quote.id`, …) |
+| Extraction from user events | OpenPipeline user-events pipeline, `bizevent` processor | A RUM page or interaction, with captured event properties |
+
+So the code's job is to make business steps **visible**: log each step as one structured line with its business fields,
+and put business attributes on the span too. Log fields: `quote.*` and `customer.id` in quote-rating-service, `claim.*`,
+`policy.id` and `customer.id` in claims-service, `payment.*` / `payout.*` / `invoice.id` / `customer.id` in billing-service.
+Span attributes: `quote.*` in quote-rating-service, `claim.*` in claims-service, `billing.*` in billing-service. The capture configuration for the business flows lives
+in [business-observability/](../business-observability/README.md).
 
 ### 6.6 Token types (every service and the Java entrypoint implement the same rule)
 
@@ -251,7 +260,6 @@ Authorization scheme and the scope names differ:
 | Header | `Authorization: Bearer <token>` | `Authorization: Api-Token <token>` |
 | OTLP traces / metrics / logs | `openpipeline:traces:ingest`, `openpipeline:metrics:ingest`, `openpipeline:logs:ingest` | `openTelemetryTrace.ingest`, `metrics.ingest`, `logs.ingest` |
 | Flag-change events (`/api/v2/events/ingest`) | `openpipeline:events.davis:ingest` | `events.ingest` |
-| Business events (`/api/v2/bizevents/ingest`) | `openpipeline:bizevents:ingest` | `bizevents.ingest` |
 
 Rule: `DT_API_TOKEN_TYPE=platform` → `Bearer`, `classic` → `Api-Token`; otherwise a value that already starts
 with `Bearer ` or `Api-Token ` is used as is, a `dt0s…` token gets `Bearer`, and anything else gets `Api-Token`.

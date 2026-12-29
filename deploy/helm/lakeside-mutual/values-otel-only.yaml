@@ -7,16 +7,13 @@
 #     --set dynatrace.envUrl=https://<env-id>.live.dynatrace.com --set dynatrace.apiToken=dt0c01....
 #
 # Direct export needs dynatrace.envUrl + dynatrace.apiToken (openTelemetryTrace.ingest, metrics.ingest,
-# logs.ingest, events.ingest, bizevents.ingest). To go through a collector or BindPlane instead, also set
+# logs.ingest, events.ingest). To go through a collector or BindPlane instead, also set
 # otel.collectorEndpoint (exportTarget auto then picks `collector`).
 
 otel:
   autoInstrumentation: true
   exportTarget: auto
   k8sResourceAttributes: true
-
-bizevents:
-  enabled: true
 
 global:
   # Nothing in the cluster reads these without the Operator, but the collector's k8sattributes does.

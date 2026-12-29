@@ -6,7 +6,7 @@
 #   DT_OPERATOR_TOKEN   operator token  (deploy/dynatrace/README.md)
 # Recommended:
 #   DT_INGEST_TOKEN     data ingest token
-#   DT_API_TOKEN        app token (OTel / events / bizevents)
+#   DT_API_TOKEN        app token (OTel / flag events)
 #   DT_OWNER_EMAIL      tag dt_owner_email (Dynatrace tagging policy): your @dynatrace.com address
 # Optional:
 #   CLUSTER_NAME (lakeside-mutual-demo)  AWS_REGION (us-east-1)  NAMESPACE (lakeside-mutual)
@@ -116,7 +116,7 @@ fi
 kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 secret_args=(--from-literal=DT_ENV_URL="${DT_ENV_URL%/}")
 [[ -n "${DT_API_TOKEN:-}" ]] && secret_args+=(--from-literal=DT_API_TOKEN="$DT_API_TOKEN")
-[[ -z "${DT_API_TOKEN:-}" ]] && warn "DT_API_TOKEN not set: OTel export, flag events and bizevents stay off."
+[[ -z "${DT_API_TOKEN:-}" ]] && warn "DT_API_TOKEN not set: OTel export and flag events stay off."
 kubectl -n "$NAMESPACE" create secret generic lakeside-mutual-dynatrace "${secret_args[@]}" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 

@@ -39,9 +39,9 @@ Browser traffic: {{ .Values.browserTraffic.concurrency }} Playwright session(s) 
 {{- end }}
 
 Telemetry:
-  OTEL_EXPORT_TARGET={{ .Values.otel.exportTarget }}{{ with .Values.otel.collectorEndpoint }}  collector={{ . }}{{ end }}  OTEL_AUTO_INSTRUMENTATION={{ .Values.otel.autoInstrumentation }}  BIZEVENTS_ENABLED={{ .Values.bizevents.enabled }}
+  OTEL_EXPORT_TARGET={{ .Values.otel.exportTarget }}{{ with .Values.otel.collectorEndpoint }}  collector={{ . }}{{ end }}  OTEL_AUTO_INSTRUMENTATION={{ .Values.otel.autoInstrumentation }}
 {{- if and (not .Values.dynatrace.existingSecret) (not .Values.dynatrace.envUrl) }}
-  NOTE: dynatrace.envUrl / apiToken are empty, so OTel export, flag-change events and bizevents are off
+  NOTE: dynatrace.envUrl / apiToken are empty, so OTel export and flag-change events are off
   (OneAgent injected by the Dynatrace Operator still monitors the pods).
 {{- end }}
   OneAgent injection needs the Dynatrace Operator + a DynaKube whose namespaceSelector matches

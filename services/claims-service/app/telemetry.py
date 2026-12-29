@@ -360,7 +360,7 @@ def shutdown_telemetry(timeout_seconds: float = 5.0) -> None:
 
 
 def suppressed():
-    """Context manager that suppresses instrumentation (flag polling, bizevent sends)."""
+    """Context manager that suppresses instrumentation (flag polling)."""
     try:
         from opentelemetry.instrumentation.utils import suppress_instrumentation
 

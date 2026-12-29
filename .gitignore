@@ -65,3 +65,8 @@ dynakube-secret*.yaml
 # Terraform saved plans (contain sensitive values)
 tfplan
 *.tfplan
+
+# Business observability: tenant backups, object IDs and query results stay local
+business-observability/**/backup/
+business-observability/**/results/
+business-observability/**/*.ids.json

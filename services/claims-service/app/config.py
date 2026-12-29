@@ -65,4 +65,3 @@ def dt_auth_header(token: str) -> str:
     if t.lower().startswith(("bearer ", "api-token ")):
         return t
     return ("Bearer " if t.startswith("dt0s") else "Api-Token ") + t
-BIZEVENTS_ENABLED = _env("BIZEVENTS_ENABLED", "true").lower() == "true"
