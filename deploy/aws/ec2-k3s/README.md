@@ -6,7 +6,7 @@ ports straight on the instance, so there is no load balancer to pay for.
 
 ```
 terraform apply
-  -> security group (22 + 80 from the VPN gateways; 22, 80, 8081-8083, 8089 from allowed_cidrs), IAM role (SSM), EIP
+  -> security group (22, 80, 8081-8083, 8089 from allowed_cidrs; optionally 22 + 80 from the VPN gateways), IAM role (SSM), EIP
   -> SSM SecureString parameters with the Dynatrace tokens
   -> EC2 Ubuntu 24.04 + user data (cloud-init.sh.tftpl):
        read tokens from SSM -> git clone repo_url@repo_branch -> bootstrap.sh:
@@ -30,7 +30,7 @@ terraform apply
 ```bash
 cd deploy/aws/ec2-k3s
 cp terraform.tfvars.example terraform.tfvars        # set dt_env_url, owner_email, ... (allowed_cidrs optional)
-# Create vpn.auto.tfvars (git-ignored) with dynatrace_vpn_gateways = [...]: see "Who can reach the demo"
+# Choose who can reach it (open to any IP, or a VPN gateway allowlist): see "Who can reach the demo"
 export TF_VAR_dt_operator_token=dt0c01....
 export TF_VAR_dt_ingest_token=dt0c01....
 export TF_VAR_dt_api_token=dt0s16....          # platform token (recommended) or a classic dt0c01 token
@@ -126,13 +126,30 @@ Changing a tag value is an in-place update (`terraform apply`), not a replacemen
 
 ## Who can reach the demo
 
-The security group allows SSH (22), the customer portal (80), the consoles (8081-8083) and Locust (8089) from:
+The security group is the only filter (ServiceLB ignores `loadBalancerSourceRanges`). Pick one of two models in the
+git-ignored `terraform.tfvars`:
+
+**Open to any IP** (works from every network, every VPN gateway, and off the VPN):
+
+```hcl
+allow_dynatrace_vpn = false
+allowed_cidrs       = ["0.0.0.0/0"]
+```
+
+SSH (22, key only), the portal and host-routed apps (80), the consoles (8081-8083) and Locust (8089) are then
+reachable by anyone who knows the address. That includes the control panel (feature flags), Locust (start/stop load)
+and the consoles' password-less staff sign-in, so use it for a demo with nothing to protect, and remember the address
+is public. Admin access can also go through SSM Session Manager, which needs no inbound rule.
+
+**VPN gateway allowlist** (restricted, but fragile):
 
 * **Anyone on a corporate full-tunnel VPN gateway**, on SSH (22) and port 80 only (`vpn_ports`). List **every**
   full-tunnel gateway hostname in a git-ignored `vpn.auto.tfvars` (`dynatrace_vpn_gateways = [...]`; never commit
   them): a gateway missing from the list is simply refused. Take the current set from your VPN client's gateway
-  list (or the network team) and re-check it when gateways are added. Terraform resolves each hostname and allows its public IP as /32, so a gateway
-  that changes IP is picked up by the next `terraform apply`. Port 80 serves the consoles and Locust by host name,
+  list (or the network team) and re-check it when gateways are added. Terraform resolves each hostname at plan time
+  and allows its public IP as /32. That only works while each gateway's **outbound** address equals its DNS address
+  and stays the same: a gateway that sends traffic out from another address, or changes it, is refused until someone
+  notices and re-applies. That is why "works on one gateway, times out on another" happens with this model. Port 80 serves the consoles and Locust by host name,
   and the corporate firewall resets 8081-8089 anyway; keeping VPN sources to two port groups also stays under the
   security group's 60-rule quota (Terraform checks it).
 * **`allowed_cidrs`**: optional extra ranges such as an office network or your own IP (also in git-ignored tfvars).
@@ -164,9 +181,9 @@ which also resets the history. The load pauses for a few seconds when that happe
 
 ## Security notes
 
-* Every inbound port is limited to the VPN gateways plus `allowed_cidrs` (see [Who can reach the
-  demo](#who-can-reach-the-demo)). ServiceLB ignores `loadBalancerSourceRanges`, so the security group is the only
-  filter: keep it tight.
+* Every inbound port is limited to `allowed_cidrs` plus, when enabled, the VPN gateways (see [Who can reach the
+  demo](#who-can-reach-the-demo)). With `allowed_cidrs = ["0.0.0.0/0"]` the demo is public. ServiceLB ignores
+  `loadBalancerSourceRanges`, so the security group is the only filter.
 * Tokens live in SSM Parameter Store (SecureString, AWS-managed KMS key) and in Kubernetes Secrets on the instance.
   They are **also in the Terraform state** (marked sensitive, not printed): use an encrypted remote backend for shared use.
 * IMDSv2 is enforced; the instance role can read only `/<name>/*` parameters plus the SSM agent permissions.

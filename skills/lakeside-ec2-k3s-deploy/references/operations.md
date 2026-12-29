@@ -38,6 +38,8 @@ state. The running demo is not affected by expired local credentials.
 
 ## 3. Access
 
+* **Open model**: `allow_dynatrace_vpn = false` and `allowed_cidrs = ["0.0.0.0/0"]` (4 rules: 22, 80, 8081-8083,
+  8089). Nothing to maintain when gateways change. The items below apply only to the VPN allowlist model.
 * **Which gateways exist**: take the list from the VPN client itself (its gateway list or its logs), not from
   old chat posts or wikis, which go stale. Only full-tunnel gateways can work.
 * **New or missing VPN gateway**: add its hostname to `vpn.auto.tfvars`, `terraform plan` (expect two new rules

@@ -89,12 +89,17 @@ In `deploy/aws/ec2-k3s`:
    `dynakube_mode = "cloudnative"`, and `should_be_reserved = true` if it will run more than 3 months. Keep
    `instance_type = "m6i.xlarge"` (16 GiB; the images are amd64, so no Graviton unless arm64 images exist).
 2. **Who may reach it.** The security group is the only filter (k3s ServiceLB ignores
-   `loadBalancerSourceRanges`). Create `vpn.auto.tfvars` with **every** corporate full-tunnel VPN gateway hostname
+   `loadBalancerSourceRanges`). Ask the user which model they want. **Open to any IP** (`allow_dynatrace_vpn = false`,
+   `allowed_cidrs = ["0.0.0.0/0"]` in `terraform.tfvars`) works from every gateway and network; the control panel,
+   Locust and the password-less console sign-in are then public, so say so. **VPN allowlist**: create
+   `vpn.auto.tfvars` with **every** corporate full-tunnel VPN gateway hostname
    the audience may use: `dynatrace_vpn_gateways = ["<gw-1>", "<gw-2>", ...]`. Get the list from the user's VPN
    client (or the network team); a gateway missing from it is refused, which looks like "works from one VPN
    location, times out from another". Terraform resolves each name to a /32 and allows SSH and port 80 only
    (`vpn_ports`). Add the user's own IP or an office range to `allowed_cidrs` if needed (they get all ports).
-   Split-tunnel VPN profiles do not work (traffic leaves from the user's ISP address).
+   Split-tunnel VPN profiles do not work (traffic leaves from the user's ISP address). The allowlist assumes each
+   gateway's outbound address equals its DNS address; when that is not true (seen on the Detroit gateway), the gateway
+   is refused, and only the open model fixes it for every gateway.
 3. Confirm the branch the instance will clone (`repo_url`, `repo_branch`) is pushed, and the GHCR images are
    public (or reachable) at `image_tag`.
 

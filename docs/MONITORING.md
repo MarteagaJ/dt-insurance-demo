@@ -243,7 +243,7 @@ from `selfservice.memoryLeak`), resource requests vs usage, and the Kubernetes a
 
 - **HTTP monitors** on `http://<gateway>/health` and `http://<gateway>/api/quotes/estimate?product=auto&age=35&postalCode=8640`, every 5
   minutes from a public location. Where access is restricted (the gateway's `loadBalancerSourceRanges` on EKS; the EC2 + k3s security group,
-  which admits only the corporate VPN gateways and `allowed_cidrs`), use a private Synthetic location in the VPC or allow the location's addresses.
+  which admits only `allowed_cidrs` and, when enabled, the corporate VPN gateways), use a private Synthetic location in the VPC or allow the location's addresses.
 - **Browser clickpath:** portal → Get a Quote → submit, using the same `data-testid` selectors the Playwright traffic uses.
 
 ---
