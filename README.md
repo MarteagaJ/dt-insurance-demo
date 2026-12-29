@@ -188,7 +188,7 @@ load-generator/      locust/ (API load) and browser/ (Playwright RUM traffic)
 deploy/              helm chart, dynatrace operator + dynakube, otel-collector, aws/{eks,ec2-k3s}, postgres init
 docs/                ARCHITECTURE.md (contract), MONITORING.md (Dynatrace guide), upstream/ (original Lakeside docs)
 scripts/             run-local.sh / stop-local.sh, smoke_test.py (end-to-end check)
-skills/              shareable agent skills: refine-repo-docs (doc accuracy audit), lakeside-rum-config (RUM setup)
+skills/              shareable agent skills: lakeside-ec2-k3s-deploy (deploy + operate on EC2/k3s), lakeside-rum-config (RUM setup), refine-repo-docs (doc accuracy audit)
 docker-compose.yml   full stack for Docker
 ```
 

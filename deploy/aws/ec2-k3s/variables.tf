@@ -23,7 +23,7 @@ variable "root_volume_size" {
 }
 
 variable "allow_dynatrace_vpn" {
-  description = "Allow SSH (22), the gateway (80, 8081-8083) and Locust (8089) from the VPN gateway hostnames in dynatrace_vpn_gateways."
+  description = "Allow the VPN gateway hostnames in dynatrace_vpn_gateways to reach the ports in vpn_ports (default: SSH 22 and port 80)."
   type        = bool
   default     = true
 }
