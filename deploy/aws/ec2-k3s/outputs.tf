@@ -33,6 +33,14 @@ output "locust_url" {
   value       = "http://${local.public_ip}:8089/"
 }
 
+output "host_routed_urls" {
+  description = "The same apps on port 80, routed by host name (works where 8081-8089 are blocked, e.g. on the corporate VPN)."
+  value = {
+    for k in ["portal", "agents", "underwriting", "control", "locust"] :
+    k => "http://${k}.${replace(local.public_ip, ".", "-")}.sslip.io/"
+  }
+}
+
 output "ssm_session_command" {
   description = "Shell on the instance without SSH."
   value       = "aws ssm start-session --region ${var.aws_region} --target ${aws_instance.this.id}"

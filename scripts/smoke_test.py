@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -108,6 +109,18 @@ def main() -> int:
                       ("underwriter console", UNDERWRITER_URL + "/"), ("flag control panel", FLAGS_URL + "/")]:
         s, b = req("GET", url, headers={"Accept": "text/html"})
         check(name + " serves HTML", s == 200 and "<html" in str(b).lower(), s)
+
+    print("== Host-based routing on the portal port")
+    titles = {}
+    for name, url in [("portal", GATEWAY), ("agents", AGENT_URL), ("underwriting", UNDERWRITER_URL), ("control", FLAGS_URL)]:
+        s, b = req("GET", url + "/", headers={"Accept": "text/html"})
+        m = re.search(r"<title>(.*?)</title>", str(b), re.S)
+        titles[name] = m.group(1).strip() if m else None
+    for name in ["agents", "underwriting", "control"]:
+        s, b = req("GET", GATEWAY + "/", headers={"Accept": "text/html", "Host": "%s.smoke.test" % name})
+        m = re.search(r"<title>(.*?)</title>", str(b), re.S)
+        check("Host %s.* on the portal port serves the %s app" % (name, name),
+              s == 200 and m is not None and m.group(1).strip() == titles[name] != titles["portal"], (s, m and m.group(1)))
 
     print("== Instant estimate (quote-rating-service)")
     s, b = req("GET", GATEWAY + "/api/quotes/estimate?product=auto&age=35&postalCode=8640&coverage=50000")

@@ -15,6 +15,8 @@ Gateway (Service web-gateway, type {{ $gw.service.type }}):
   Underwriter console   http://$GW:{{ $gw.service.ports.underwriters }}/
   Problem control panel http://$GW:{{ $gw.service.ports.flags }}/
   (On EKS the hostname can take 2-3 minutes to resolve.)
+  Port 80 also routes by host name (agents.*, underwriting.*, control.*, locust.*), e.g. with an IP:
+  http://agents.<ip-with-dashes>.sslip.io/ ; useful where ports 8081-8089 are blocked.
 {{- else if eq $gw.service.type "NodePort" }}
   export NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="ExternalIP")].address}')
   kubectl -n {{ .Release.Namespace }} get svc web-gateway   # shows the node ports

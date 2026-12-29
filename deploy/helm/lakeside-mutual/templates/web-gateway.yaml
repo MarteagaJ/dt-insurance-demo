@@ -1,6 +1,7 @@
 {{- /*
 web-gateway: nginx edge (docs/ARCHITECTURE.md §2). The only externally exposed workload.
 Container ports 8000-8003; Service ports default to 80 / 8081 / 8082 / 8083.
+Port 80 also routes by host name: agents.*, underwriting.*, control.*, locust.* (see the nginx template).
 */}}
 {{- $gw := .Values.gateway }}
 {{- if $gw.enabled }}
@@ -8,6 +9,7 @@ Container ports 8000-8003; Service ports default to 80 / 8081 / 8082 / 8083.
 {{- $env = mergeOverwrite $env (dict
       "DT_RUM_SNIPPET" ($gw.rumSnippet | default "")
       "NGINX_RESOLVER" ($gw.nginxResolver | default "")
+      "UPSTREAM_LOCUST" (printf "load-generator:%v" (((.Values.loadGenerator).service).port | default 8089))
     ) }}
 {{ include "lakeside.workload" (dict
       "root" . "name" "web-gateway" "svc" $gw "env" $env "component" "gateway"

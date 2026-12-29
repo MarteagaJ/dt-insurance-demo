@@ -123,6 +123,11 @@ The security group allows SSH (22), the customer portal (80), the consoles (8081
   the next `terraform apply`.
 * **`allowed_cidrs`**: optional extra ranges such as an office network or your own IP (also in git-ignored tfvars).
 
+The corporate VPN firewall resets HTTP on non-standard ports (8081-8083, 8089) even when the security group allows
+them, so on the VPN use the host-routed names on port 80 (`terraform output host_routed_urls`):
+`http://agents.<ip-with-dashes>.sslip.io/`, `underwriting.`, `control.`, `locust.` (and `portal.`). The web-gateway
+routes them by host name; the port URLs keep working where those ports are open.
+
 Split-tunnel VPN profiles only tunnel internal traffic: the demo then sees your own ISP address and refuses it.
 Connect to a full-tunnel gateway, or add your IP to `allowed_cidrs`. To check which address the demo will see:
 `curl -s https://checkip.amazonaws.com` while connected. `terraform output ingress_sources` lists what is allowed.

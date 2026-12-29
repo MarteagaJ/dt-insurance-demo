@@ -14,6 +14,7 @@ ENV UPSTREAM_SELF_SERVICE_FRONTEND=customer-self-service-frontend:80 \
     UPSTREAM_CLAIMS=claims-service:8220 \
     UPSTREAM_BILLING=billing-service:8240 \
     UPSTREAM_FLAGS=feature-flag-service:8200 \
+    UPSTREAM_LOCUST=load-generator:8089 \
     NGINX_RESOLVER="" \
     NGINX_UPSTREAM_DOMAIN_SUFFIX=auto \
     PROXY_TIMEOUT=60s \

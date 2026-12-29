@@ -5,10 +5,12 @@
     "the port, so the port-specific consoles must come before the customer portal's domain rule.",
     "lbPort = web-gateway Service / public port (k8s, EC2+k3s); containerPort = port inside compose / the pod.",
     "Public hosts (Elastic IP, load balancer DNS name, ...) are passed with --host; internalHost is the in-cluster",
-    "name the Playwright browser traffic uses."
+    "name the Playwright browser traffic uses.",
+    "hostPrefixes: host-based routing on port 80 (<prefix>.<domain>). For an IP host the domain is <ip-with-dashes>.<wildcardDnsSuffix>; for a DNS host it is the host itself. The gateway sends any other host on port 80 to the portal."
   ],
   "rulePrefix": "[lakeside-mutual]",
   "internalHost": "web-gateway",
+  "wildcardDnsSuffix": "sslip.io",
   "frontends": [
     {
       "key": "control-panel",
@@ -18,7 +20,11 @@
       "enableRum": false,
       "lbPort": 8083,
       "containerPort": 8003,
-      "why": "Admin UI for the problem flags: kept out of the app's RUM data (RUM disabled) so demo clicks do not skew Web Vitals or errors."
+      "hostPrefixes": [
+        "control",
+        "locust"
+      ],
+      "why": "Admin UI for the problem flags: kept out of the app's RUM data (RUM disabled) so demo clicks do not skew Web Vitals or errors. locust.<domain> (Locust UI via the gateway) is routed here too, so its pages stay out of the app data."
     },
     {
       "key": "agent-console",
@@ -28,6 +34,9 @@
       "enableRum": true,
       "lbPort": 8081,
       "containerPort": 8001,
+      "hostPrefixes": [
+        "agents"
+      ],
       "why": "Call-center console (customer-management-frontend)."
     },
     {
@@ -38,6 +47,9 @@
       "enableRum": true,
       "lbPort": 8082,
       "containerPort": 8002,
+      "hostPrefixes": [
+        "underwriting"
+      ],
       "why": "Underwriter console (policy-management-frontend)."
     },
     {
@@ -48,6 +60,9 @@
       "enableRum": true,
       "lbPort": 80,
       "containerPort": 8000,
+      "hostPrefixes": [
+        "portal"
+      ],
       "domainRule": true,
       "why": "Customer self-service portal (customer-self-service-frontend). Domain rule: catches every remaining port of the Lakeside hosts, so it must be last."
     }

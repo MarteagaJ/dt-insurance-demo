@@ -27,6 +27,12 @@ console rules (URL contains `host:port`) come first and the portal's domain rule
 | 7-9 | URL contains | `<host>:8082`, `web-gateway:8082`, `web-gateway:8002` | Underwriting Console |
 | 10-11 | Domain equals | `<host>`, `web-gateway` | Customer Portal |
 
+Host-routed names on port 80 (see [web-gateway](../../../services/web-gateway/README.md)) get exact `Domain equals`
+rules in each frontend's group: `control.<domain>` and `locust.<domain>` → Problem Control Panel, `agents.<domain>`
+→ Agent Console, `underwriting.<domain>` → Underwriting Console, `portal.<domain>` and `<domain>` → Customer
+Portal. `<domain>` is `<ip-with-dashes>.sslip.io` for an IP `--host` (`wildcardDnsSuffix` in the JSON), or the DNS
+host itself. With one IP host that makes 17 rules.
+
 The rules carry the description prefix `[lakeside-mutual]` and are appended after any other rules in the
 environment. Rules owned by other applications are never changed; the script warns if one of them could catch
 Lakeside traffic first.

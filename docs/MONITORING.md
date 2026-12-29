@@ -196,10 +196,10 @@ Set `DT_ENV_URL` and `DT_API_TOKEN` (or `OTEL_COLLECTOR_ENDPOINT`) and it works.
 
   | Frontend | Frontend name | Routed by (k8s port / compose port) |
   |---|---|---|
-  | Lakeside Mutual - Customer Portal | `lakeside-mutual-customer-portal` | domain of the gateway host (80 / 8000) |
-  | Lakeside Mutual - Agent Console | `lakeside-mutual-agent-console` | URL contains `host:8081` / `:8001` |
-  | Lakeside Mutual - Underwriting Console | `lakeside-mutual-underwriting` | URL contains `host:8082` / `:8002` |
-  | Lakeside Mutual - Problem Control Panel | `lakeside-mutual-control-panel` (RUM off) | URL contains `host:8083` / `:8003` |
+  | Lakeside Mutual - Customer Portal | `lakeside-mutual-customer-portal` | domain of the gateway host (80 / 8000), `portal.<domain>` |
+  | Lakeside Mutual - Agent Console | `lakeside-mutual-agent-console` | URL contains `host:8081` / `:8001`, domain `agents.<domain>` |
+  | Lakeside Mutual - Underwriting Console | `lakeside-mutual-underwriting` | URL contains `host:8082` / `:8002`, domain `underwriting.<domain>` |
+  | Lakeside Mutual - Problem Control Panel | `lakeside-mutual-control-panel` (RUM off) | URL contains `host:8083` / `:8003`, domains `control.` / `locust.<domain>` |
 
   The port rules sit above the portal's domain rule because domain rules ignore the port. The control panel has RUM
   disabled, so demo operator clicks stay out of the app's data.

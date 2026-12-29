@@ -9,6 +9,20 @@ The edge entry point of the Lakeside Mutual demo (see [docs/ARCHITECTURE.md §2]
 | 8002 | `policy-management-frontend` (underwriter console) | yes |
 | 8003 | `feature-flag-service` (control panel UI and the full flag API) | — |
 
+Port 8000 (Service port 80) also routes by host name, for networks that only allow port 80 (corporate VPN
+firewalls reset HTTP on 8081-8089):
+
+| Host on 8000 | Same as |
+|---|---|
+| `agents.<domain>` | port 8001 |
+| `underwriting.<domain>` | port 8002 |
+| `control.<domain>` | port 8003 |
+| `locust.<domain>` | Locust UI (`UPSTREAM_LOCUST`) |
+| anything else | the portal |
+
+`<domain>` is any name that resolves to the gateway: a wildcard DNS name such as `<ip-with-dashes>.sslip.io`
+(no setup) or a record in your own zone.
+
 API prefixes on 8000-8002:
 
 * The prefix is stripped for the Java backends: `/api/self-service/` → `customer-self-service-backend:8080/`, `/api/policy/` → `policy-management-backend:8090/`, and `/api/customer-management/` → `customer-management-backend:8100/`. The last one supports WebSocket upgrades and unbuffered SockJS fallbacks for the STOMP chat. The gateway sends `X-Forwarded-Prefix`.
@@ -44,6 +58,7 @@ Every port also serves:
 | `UPSTREAM_CLAIMS` | `claims-service:8220` | `/api/claims` |
 | `UPSTREAM_BILLING` | `billing-service:8240` | `/api/invoices`, `/api/payments`, `/api/payouts` |
 | `UPSTREAM_FLAGS` | `feature-flag-service:8200` | `/api/flags`, port 8003 |
+| `UPSTREAM_LOCUST` | `load-generator:8089` | `locust.<domain>` on port 8000 |
 | `NGINX_RESOLVER` | empty = auto | DNS server(s) for the upstreams. Auto uses the `nameserver` lines of `/etc/resolv.conf`: `127.0.0.11` in Docker compose, the kube-dns IP in Kubernetes. Falls back to `127.0.0.11`. |
 | `NGINX_UPSTREAM_DOMAIN_SUFFIX` | `auto` | nginx's runtime resolver ignores resolv.conf `search` domains. `auto` appends the first search domain to dot-less upstream names when it looks like `<ns>.svc.<cluster-domain>` (Kubernetes). Set it to empty to never qualify, or to a domain to force one. |
 | `PROXY_TIMEOUT` | `60s` | Connect, send and read timeout to upstreams |

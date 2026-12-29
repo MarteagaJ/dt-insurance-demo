@@ -8,6 +8,9 @@ other applications in the environment are never touched.
     python3 deploy/dynatrace/rum/configure_rum.py --context <dtctl-context> --host <public-ip-or-dns> [--dry-run]
         [--prune-unmanaged]
 
+For every host, the host-routed names <prefix>.<domain> on port 80 (agents., underwriting., control., locust.,
+portal.) are routed too: <domain> is <ip-with-dashes>.sslip.io for an IP host, or the DNS host itself.
+
 Frontends created in the UI need a detection rule at creation time; those placeholder rules point at a Lakeside
 frontend but are not managed here. They are reported, and removed with --prune-unmanaged.
 
@@ -52,12 +55,28 @@ def list_settings(schema: str, context: str) -> list[dict]:
     return result(dtctl(["get", "settings", "--schema", schema, "--limit", "0"], context)) or []
 
 
+def vhost_domains(cfg: dict, hosts: list[str]) -> list[str]:
+    """Base domains for host-based routing: an IPv4 host maps to its wildcard DNS name (1-2-3-4.sslip.io)."""
+    suffix, out = cfg.get("wildcardDnsSuffix", "sslip.io"), []
+    for h in hosts:
+        parts = h.split(".")
+        is_ip = len(parts) == 4 and all(p.isdigit() and int(p) < 256 for p in parts)
+        out.append("%s.%s" % ("-".join(parts), suffix) if is_ip else h)
+    return out
+
+
 def desired_rules(cfg: dict, hosts: list[str], apps: dict[str, str]) -> list[dict]:
     internal, prefix, rules = cfg["internalHost"], cfg["rulePrefix"], []
+    domains = vhost_domains(cfg, hosts)
     for fe in cfg["frontends"]:
         app = apps.get(fe["frontendName"], "<new %s>" % fe["frontendName"])
+        # Host-routed names first: exact domains, so their position relative to the port rules does not matter.
+        for d in domains:
+            for hp in fe.get("hostPrefixes", []):
+                rules.append({"applicationId": app, "matcher": "DOMAIN_EQUALS", "pattern": "%s.%s" % (hp, d),
+                              "description": "%s %s (host-routed)" % (prefix, fe["displayName"])})
         if fe.get("domainRule"):
-            for host in [*hosts, internal]:
+            for host in dict.fromkeys([*hosts, *domains, internal]):
                 rules.append({"applicationId": app, "matcher": "DOMAIN_EQUALS", "pattern": host,
                               "description": "%s %s: any port not matched above" % (prefix, fe["displayName"])})
             continue

@@ -1,6 +1,8 @@
 # Single-node k3s overlay (deploy/aws/ec2-k3s/, or any VM via bootstrap.sh).
 # k3s ServiceLB (klipper-lb) binds LoadBalancer ports directly on the node IP, so the gateway is
 # reachable at http://<node-ip>/ (portal), :8081, :8082, :8083 and Locust at :8089.
+# Port 80 also routes by host name (for networks that block 8081-8089, e.g. corporate VPNs):
+# http://agents.<ip-with-dashes>.sslip.io/, underwriting., control., locust.
 # Traefik is disabled by the install so port 80 is free.
 
 global:
@@ -19,7 +21,7 @@ gateway:
   service:
     type: LoadBalancer
     # ServiceLB does not honour loadBalancerSourceRanges; restrict access with the
-    # AWS security group / host firewall instead (allowed_cidr in Terraform).
+    # AWS security group / host firewall instead (VPN gateways + allowed_cidrs in Terraform).
 
 loadGenerator:
   service:

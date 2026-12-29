@@ -19,14 +19,22 @@ map $host $gw_up_quotes                      { default "${UPSTREAM_QUOTES}"; }
 map $host $gw_up_claims                      { default "${UPSTREAM_CLAIMS}"; }
 map $host $gw_up_billing                     { default "${UPSTREAM_BILLING}"; }
 map $host $gw_up_flags                       { default "${UPSTREAM_FLAGS}"; }
+map $host $gw_up_locust                      { default "${UPSTREAM_LOCUST}"; }
 
 proxy_connect_timeout ${PROXY_TIMEOUT};
 proxy_send_timeout    ${PROXY_TIMEOUT};
 proxy_read_timeout    ${PROXY_TIMEOUT};
 
+# Two ways in, same apps:
+#   by port: 8000 portal, 8001 agents, 8002 underwriters, 8003 control panel (Service ports 80/8081-8083)
+#   by host name on 8000 (Service port 80): agents.<domain>, underwriting.<domain>, control.<domain>,
+#   locust.<domain>; anything else is the portal. <domain> is any wildcard DNS name for the public IP,
+#   e.g. <ip-with-dashes>.sslip.io, or your own DNS zone. Host routing exists for networks that only
+#   allow port 80 (corporate VPN firewalls reset HTTP on 8081-8089).
+
 # 8000: customer portal (customer-self-service-frontend)
 server {
-    listen 8000;
+    listen 8000 default_server;
     server_name _;
     set $gw_route "customer-self-service-frontend";
 
@@ -39,10 +47,11 @@ server {
     }
 }
 
-# 8001: call-center agent console (customer-management-frontend)
+# 8001 or agents.<domain>: call-center agent console (customer-management-frontend)
 server {
     listen 8001;
-    server_name _;
+    listen 8000;
+    server_name ~^agents\.;
     set $gw_route "customer-management-frontend";
 
     include /etc/nginx/snippets/status-locations.conf;
@@ -54,10 +63,11 @@ server {
     }
 }
 
-# 8002: underwriter console (policy-management-frontend)
+# 8002 or underwriting.<domain>: underwriter console (policy-management-frontend)
 server {
     listen 8002;
-    server_name _;
+    listen 8000;
+    server_name ~^underwriting\.;
     set $gw_route "policy-management-frontend";
 
     include /etc/nginx/snippets/status-locations.conf;
@@ -69,10 +79,11 @@ server {
     }
 }
 
-# 8003: demo presenter control panel (feature-flag-service UI + full API)
+# 8003 or control.<domain>: demo presenter control panel (feature-flag-service UI + full API)
 server {
     listen 8003;
-    server_name _;
+    listen 8000;
+    server_name ~^control\.;
     set $gw_route "feature-flag-service";
 
     include /etc/nginx/snippets/status-locations.conf;
@@ -80,5 +91,19 @@ server {
     location / {
         include /etc/nginx/snippets/proxy-common.conf;
         proxy_pass http://$gw_up_flags;
+    }
+}
+
+# locust.<domain>: Locust web UI of the load generator (also published directly on 8089 where exposed)
+server {
+    listen 8000;
+    server_name ~^locust\.;
+    set $gw_route "load-generator";
+
+    include /etc/nginx/snippets/status-locations.conf;
+
+    location / {
+        include /etc/nginx/snippets/proxy-common.conf;
+        proxy_pass http://$gw_up_locust;
     }
 }
