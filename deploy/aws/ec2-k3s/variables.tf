@@ -34,6 +34,17 @@ variable "dynatrace_vpn_gateways" {
   default     = []
 }
 
+variable "vpn_ports" {
+  description = "Port groups the VPN gateways may reach: ssh (22), portal (80, which also serves the consoles and Locust by host name), consoles (8081-8083), locust (8089). The corporate firewall resets 8081-8089, so the default is ssh + portal."
+  type        = list(string)
+  default     = ["ssh", "portal"]
+
+  validation {
+    condition     = alltrue([for p in var.vpn_ports : contains(["ssh", "portal", "consoles", "locust"], p)])
+    error_message = "vpn_ports entries must be ssh, portal, consoles or locust."
+  }
+}
+
 variable "allowed_cidrs" {
   description = "Extra IPv4 CIDRs allowed to reach SSH, the gateway and Locust, e.g. [\"203.0.113.10/32\"] for an office range or another VPN egress range. Keep real values in git-ignored tfvars."
   type        = list(string)

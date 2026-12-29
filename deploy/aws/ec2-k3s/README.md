@@ -117,10 +117,13 @@ Changing a tag value is an in-place update (`terraform apply`), not a replacemen
 
 The security group allows SSH (22), the customer portal (80), the consoles (8081-8083) and Locust (8089) from:
 
-* **Anyone on a corporate full-tunnel VPN gateway.** List the gateway hostnames in a git-ignored
-  `vpn.auto.tfvars` (`dynatrace_vpn_gateways = [...]`; ask your network team for them, and never commit them).
-  Terraform resolves each hostname and allows its public IP as /32, so a gateway that changes IP is picked up by
-  the next `terraform apply`.
+* **Anyone on a corporate full-tunnel VPN gateway**, on SSH (22) and port 80 only (`vpn_ports`). List **every**
+  full-tunnel gateway hostname in a git-ignored `vpn.auto.tfvars` (`dynatrace_vpn_gateways = [...]`; never commit
+  them): a gateway missing from the list is simply refused. Take the current set from your VPN client's gateway
+  list (or the network team) and re-check it when gateways are added. Terraform resolves each hostname and allows its public IP as /32, so a gateway
+  that changes IP is picked up by the next `terraform apply`. Port 80 serves the consoles and Locust by host name,
+  and the corporate firewall resets 8081-8089 anyway; keeping VPN sources to two port groups also stays under the
+  security group's 60-rule quota (Terraform checks it).
 * **`allowed_cidrs`**: optional extra ranges such as an office network or your own IP (also in git-ignored tfvars).
 
 The corporate VPN firewall resets HTTP on non-standard ports (8081-8083, 8089) even when the security group allows

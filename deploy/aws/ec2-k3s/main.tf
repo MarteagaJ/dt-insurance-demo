@@ -116,7 +116,7 @@ locals {
   subnet_id = var.create_vpc ? aws_subnet.public[0].id : sort(data.aws_subnets.default[0].ids)[0]
 }
 
-# Inbound sources: the public IPs of the Dynatrace GlobalProtect VPN gateways (resolved from DNS at plan
+# Inbound sources: the public IPs of the corporate full-tunnel VPN gateways (resolved from DNS at plan
 # time, so a gateway that moves is picked up by the next apply) plus any extra CIDRs.
 data "dns_a_record_set" "vpn_gateway" {
   for_each = var.allow_dynatrace_vpn ? toset(var.dynatrace_vpn_gateways) : toset([])
@@ -129,23 +129,33 @@ locals {
     host => [for ip in rec.addrs : "${ip}/32"]
   }
 
-  # source CIDR => label used in the rule description
-  ingress_sources = merge(
-    { for cidr in concat(var.allowed_cidrs, var.allowed_cidr == null ? [] : [var.allowed_cidr]) : cidr => "allowed_cidrs" },
-    merge([for host, cidrs in local.vpn_cidrs : { for cidr in cidrs : cidr => "Dynatrace VPN ${split(".", host)[0]}" }]...),
-  )
-
   ingress_ports = {
     ssh      = { from = 22, to = 22, what = "SSH" }
-    portal   = { from = 80, to = 80, what = "customer portal" }
+    portal   = { from = 80, to = 80, what = "gateway port 80 (portal + host-routed consoles/Locust)" }
     consoles = { from = 8081, to = 8083, what = "agent/underwriter consoles, control panel" }
     locust   = { from = 8089, to = 8089, what = "Locust UI" }
   }
 
+  # source CIDR => { label for the rule description, port groups it may reach }. VPN gateways get only
+  # vpn_ports (the corporate firewall resets 8081-8089 anyway, and 4 rules per gateway would exceed the
+  # security group's 60-rule quota); allowed_cidrs get every port and win over a VPN entry for the same CIDR.
+  ingress_sources = merge(
+    merge([for host, cidrs in local.vpn_cidrs : {
+      for cidr in cidrs : cidr => { label = "Dynatrace VPN ${split(".", host)[0]}", ports = var.vpn_ports }
+    }]...),
+    { for cidr in concat(var.allowed_cidrs, var.allowed_cidr == null ? [] : [var.allowed_cidr]) :
+    cidr => { label = "allowed_cidrs", ports = keys(local.ingress_ports) } },
+  )
+
   ingress_rules = merge([
-    for port_key, port in local.ingress_ports : {
-      for cidr, label in local.ingress_sources :
-      "${port_key}|${cidr}" => { cidr = cidr, from = port.from, to = port.to, description = "${port.what} from ${label}" }
+    for cidr, src in local.ingress_sources : {
+      for port_key in src.ports :
+      "${port_key}|${cidr}" => {
+        cidr        = cidr
+        from        = local.ingress_ports[port_key].from
+        to          = local.ingress_ports[port_key].to
+        description = "${local.ingress_ports[port_key].what} from ${src.label}"
+      }
     }
   ]...)
 }
@@ -176,6 +186,10 @@ resource "aws_vpc_security_group_ingress_rule" "this" {
     precondition {
       condition     = length(local.ingress_sources) > 0
       error_message = "No inbound sources: set allow_dynatrace_vpn = true and/or allowed_cidrs."
+    }
+    precondition {
+      condition     = length(local.ingress_rules) <= 60
+      error_message = "More than 60 inbound rules (the default security group quota): trim vpn_ports, dynatrace_vpn_gateways or allowed_cidrs."
     }
   }
 }
