@@ -130,10 +130,13 @@ fetch user.events, from: now()-30m
     with_identifier = countIf(isNotNull(user.identifier)), by: {frontend.name, dt.openpipeline.pipelines}
 
 fetch user.sessions, from: now()-2h
-| filter in(frontend.name, array("lakeside-mutual-customer-portal", "lakeside-mutual-agent-console",
-    "lakeside-mutual-underwriting"))
-| summarize sessions = count(), users = countDistinct(user.identifier), by: {frontend.name}
+| expand frontend.name
+| filter startsWith(frontend.name, "lakeside-mutual-")
+| summarize sessions = count(), identified = countIf(isNotNull(user.identifier)),
+    users = countDistinct(user.identifier), by: {frontend.name}
 ```
 
 Expected: `dt.openpipeline.pipelines` is the Lakeside pipeline; every event with the property has
 `user.identifier`; the portal shows dozens of distinct users, the consoles up to 8 agents and 5 underwriters.
+`frontend.name` is an array on `user.sessions` (hence `expand`), and a session only appears there once it has
+ended, about 30 minutes after its last event. Anonymous portal visits stay unidentified.
