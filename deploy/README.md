@@ -16,13 +16,17 @@ Every path runs the same services (docs/ARCHITECTURE.md §1) with the same varia
 All paths include continuous load: Locust (`load-generator`, diurnal shape, 5-25 users) and Playwright
 (`browser-traffic`, real browser sessions for RUM). Only the gateway (and the Locust UI) is exposed:
 
-| Gateway port (compose) | Service port (k8s LB) | What |
-|---|---|---|
-| 8000 | 80 | Customer portal |
-| 8001 | 8081 | Call-center agent console |
-| 8002 | 8082 | Underwriter console |
-| 8003 | 8083 | Feature flags / problem control panel |
-| 8089 | 8089 (k3s) / port-forward | Locust UI |
+| Gateway port (compose) | Service port (k8s LB) | Host name on port 80 (k8s) | What |
+|---|---|---|---|
+| 8000 | 80 | any other host | Customer portal |
+| 8001 | 8081 | `agents.<domain>` | Call-center agent console |
+| 8002 | 8082 | `underwriting.<domain>` | Underwriter console |
+| 8003 | 8083 | `control.<domain>` | Feature flags / problem control panel |
+| 8089 | 8089 (k3s) / port-forward | `locust.<domain>` | Locust UI |
+
+The host names need a name that resolves to the gateway: `<ip-with-dashes>.sslip.io` for an IP (no setup), or a
+wildcard record in your own zone. Use them where only port 80 gets through, such as the corporate VPN, whose
+firewall resets HTTP on 8081-8089. The gateway serves the same routes on its compose port 8000.
 
 ## Folder map
 
@@ -36,7 +40,10 @@ deploy/dynatrace/                      Dynatrace Operator install script + DynaK
 deploy/aws/eks/                        eksctl cluster + deploy/destroy scripts
 deploy/aws/ec2-k3s/                    Terraform (EC2 + k3s) + bootstrap.sh for any VM
 scripts/run-local.sh, stop-local.sh    no-container local run
+scripts/smoke_test.py                  end-to-end check against any deployment
 .github/workflows/build-images.yml     builds and pushes all images to GHCR
+.github/workflows/validate.yml         helm lint/template + kubeconform, compose config, terraform fmt/validate, shellcheck
+.github/workflows/smoke-test.yml       smoke test on a full compose stack after each image build
 ```
 
 ## Dynatrace credentials at a glance
@@ -125,5 +132,7 @@ Without OneAgent, set `OTEL_AUTO_INSTRUMENTATION=true` for the OTel-only mode.
 * `DT_API_TOKEN` includes `events.ingest` (flag events -> Davis root cause) and `bizevents.ingest`.
 * Operator + DynaKube installed **before** the app (or `kubectl rollout restart deploy` afterwards).
 * Restrict the exposed ports (`ALLOWED_CIDRS` on EKS; on EC2 `dynatrace_vpn_gateways` plus `allowed_cidrs`).
-* Problem patterns are all off by default; drive them from the control panel (gateway port 8003 / service port 8083),
-  or schedule them with `CHAOS_SCHEDULE`.
+* Problem patterns are all off by default; drive them from the control panel (gateway port 8003 / service port 8083 /
+  `control.<domain>` on port 80), or schedule them with `CHAOS_SCHEDULE`.
+* Data is never pruned. Per-customer lists are capped at the newest 200 so the shared demo customer stays loadable;
+  wipe the Postgres volume/PVC to start fresh.

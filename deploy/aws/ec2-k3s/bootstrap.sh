@@ -153,5 +153,7 @@ Lakeside Mutual is running on k3s (namespace $NAMESPACE).
   Underwriter console    http://$ip:8082/
   Problem control panel  http://$ip:8083/
   Locust UI              http://$ip:8089/
+  By host name, port 80  http://agents.${ip//./-}.sslip.io/  (also underwriting., control., locust.)
+                         for networks that block 8081-8089, such as the corporate VPN
   kubectl                export KUBECONFIG=/etc/rancher/k3s/k3s.yaml; kubectl -n $NAMESPACE get pods
 INFO

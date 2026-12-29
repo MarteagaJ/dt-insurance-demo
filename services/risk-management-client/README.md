@@ -1,4 +1,4 @@
-# ![Lakeside Mutual Logo](../resources/logo-32x32.png) Lakeside Mutual: Risk Management client
+# ![Lakeside Mutual Logo](../../resources/logo-32x32.png) Lakeside Mutual: Risk Management client
 
 The Risk Management service allows the staff of Lakeside Mutual to  download a customer data report periodically to help them during risk assessment.
 

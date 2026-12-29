@@ -51,5 +51,6 @@ docker build -t browser-traffic . && docker run --shm-size=1g \
 pip install playwright==1.49.1 && BROWSER_CHANNEL=chrome BROWSER_HEADLESS=false python browser_traffic.py
 ```
 
-Give the container about 1 GB of memory per two concurrent sessions, plus `--shm-size=1g` (Docker) or an
+Give the container about 1 GiB of memory per busy session (the portal journey peaks there; the k3s overlay gives
+two sessions 2560Mi, since 1.5 GiB was OOMKilled), plus `--shm-size=1g` (Docker) or an
 `emptyDir` with `medium: Memory` mounted at `/dev/shm` (Kubernetes).

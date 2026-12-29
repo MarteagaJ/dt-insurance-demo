@@ -150,7 +150,7 @@ See [docs/MONITORING.md](docs/MONITORING.md) for what is captured where and why.
 
 ## Running a demo: problem patterns
 
-Open the control panel (`:8003` or `:8083` on the k8s LoadBalancer), switch a pattern on, tune its parameter, and Davis raises a problem within minutes.
+Open the control panel (`:8003` in compose, `:8083` on the k8s LoadBalancer, or `http://control.<domain>/` on port 80), switch a pattern on, tune its parameter, and Davis raises a problem within minutes.
 The panel shows whether each flag-change event reached Dynatrace.
 
 | Flag | Service | What happens | Good for showing |
@@ -175,8 +175,9 @@ presenting. See [services/feature-flag-service/README.md](services/feature-flag-
 ## Operating the always-on demo
 
 * **Load shape**: `LOAD_SHAPE=diurnal` (default) moves between `MIN_USERS` and `MAX_USERS` over 24h. Use `constant` with `LOCUST_USERS` for flat load. `BROWSER_CONCURRENCY` sets the number of parallel real browsers.
-* **Data growth**: the load signs up customers and creates policies, claims and invoices continuously. Listing endpoints paginate in the database, but to start fresh, delete the Postgres volume/PVC (`docker compose down -v`, or `kubectl delete pvc` and restart).
+* **Data growth**: the load signs up customers and creates policies, claims and invoices continuously, and nothing prunes old rows. Listing endpoints page in the database: per-customer quote requests and policies return the newest 200 (`LAKESIDE_QUOTEREQUESTS_LISTLIMIT`, `LAKESIDE_POLICIES_LISTLIMIT`), because the shared demo customer collects thousands of them. To start fresh, delete the Postgres volume/PVC (`docker compose down -v`, or `kubectl delete pvc` and restart).
 * **Upgrades**: push to `main` → CI publishes `latest` → `kubectl -n lakeside-mutual rollout restart deploy`. Set `APP_VERSION` and `global.appVersion` to show Dynatrace release detection.
+* **Access**: on Kubernetes, port 80 also routes by host name (`agents.`, `underwriting.`, `control.`, `locust.<domain>`, with for example `<ip-with-dashes>.sslip.io` as the domain) for networks that block ports 8081-8089, such as the corporate VPN. The EC2 + k3s stack admits only the corporate full-tunnel VPN gateways and any `allowed_cidrs`; see [who can reach the demo](deploy/aws/ec2-k3s/README.md#who-can-reach-the-demo).
 * **Costs**: see the AWS READMEs. Stop the EC2 instance or scale the EKS nodegroup to 0 when not needed.
 
 ## Repository layout
@@ -186,7 +187,7 @@ services/            all application services (upstream + new), one Dockerfile e
 load-generator/      locust/ (API load) and browser/ (Playwright RUM traffic)
 deploy/              helm chart, dynatrace operator + dynakube, otel-collector, aws/{eks,ec2-k3s}, postgres init
 docs/                ARCHITECTURE.md (contract), MONITORING.md (Dynatrace guide), upstream/ (original Lakeside docs)
-scripts/             run-local.sh / stop-local.sh
+scripts/             run-local.sh / stop-local.sh, smoke_test.py (end-to-end check)
 docker-compose.yml   full stack for Docker
 ```
 

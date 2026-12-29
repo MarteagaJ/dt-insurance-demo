@@ -6,11 +6,11 @@ Each change is sent to Dynatrace as a `CUSTOM_CONFIGURATION` event on the affect
 resulting problem to the flag change that caused it.
 
 - Node.js 22 / Express, port **8200**
-- Exposed to presenters through `web-gateway` port **8003** (UI + full API); read-only `GET /api/flags` on 8000-8002
+- Exposed to presenters through `web-gateway` port **8003** (UI + full API; Service port 8083 on Kubernetes, or `control.<domain>` on port 80); read-only `GET /api/flags` on 8000-8002
 
 ## Control panel
 
-Open `http://localhost:8200/` (or `http://<gateway>:8003/`). The panel:
+Open `http://localhost:8200/` (or `http://<gateway>:8003/`, `http://<lb>:8083/`, `http://control.<domain>/`). The panel:
 
 - groups the 13 problem patterns by service, with a toggle, the problem type, a description and editable numeric params
 - shows which flags are active (header badge and red highlight) and lets you restore default params

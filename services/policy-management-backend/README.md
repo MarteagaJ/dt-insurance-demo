@@ -1,4 +1,4 @@
-# ![Lakeside Mutual Logo](../resources/logo-32x32.png) Lakeside Mutual: Policy Management Backend
+# ![Lakeside Mutual Logo](../../resources/logo-32x32.png) Lakeside Mutual: Policy Management Backend
 
 The Policy Management backend provides an HTTP resource API for the Customer Self-Service frontend and the Policy Management frontend. It also sends change events to
 the Risk-Management server through an [ActiveMQ](http://activemq.apache.org/) message queue. Additionally, there are multiple message queues that are used to communicate
@@ -38,7 +38,7 @@ By default, the Spring Boot application starts on port 8090. Additionally, it pr
 
 If any of these ports is already used by a different application, you can change it in the `src/main/resources/application.properties` file.
 
-Warnings about a `java.net.ConnectException: Connection refused` can safely be ignored. See the [FAQ](../FAQ.md#im-getting-a-connection-refused-connect-exception-on-startup) for details.
+Warnings about a `java.net.ConnectException: Connection refused` can safely be ignored. See the [FAQ](../../docs/upstream/FAQ.md#im-getting-a-connection-refused-connect-exception-on-startup) for details.
 
 ## Springdoc Open API documentation
 [Springdoc](https://springdoc.org/) is an automated JSON API documentation tool for APIs built with Spring.
@@ -111,7 +111,7 @@ Problem patterns:
 Common to all Spring Boot services (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)):
 
 * **Container image**: built with `eclipse-temurin:21-jdk`, runs on `eclipse-temurin:21-jre` as a non-root user. `entrypoint.sh`
-  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
+  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError`: heap at 60% of the container limit, leaving room for metaspace, threads and an injected OneAgent) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
   adds the bundled OpenTelemetry Java agent (`/otel/opentelemetry-javaagent.jar`) with the export target resolved from
   `OTEL_EXPORT_TARGET`, `DT_ENV_URL`/`DT_API_TOKEN` or `OTEL_COLLECTOR_*` (section 6.2). OneAgent needs none of this.
 * **Logging**: `LOG_FORMAT=json` switches the console output to JSON (logstash-logback-encoder, MDC included, so `trace_id`/`span_id`

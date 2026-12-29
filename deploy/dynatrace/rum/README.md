@@ -64,10 +64,11 @@ Pages keep the application they were injected with until they reload, so allow a
 
 ```
 fetch user.events, from: now()-5m
-| filter in(page.url.domain, array("web-gateway", "<public-host>"))
+| filter in(page.url.domain, array("web-gateway", "<public-host>")) or endsWith(page.url.domain, "<domain>")
 | parse toString(page.url.full), "LD '//' LD:origin ('/' | EOS)"
 | summarize events = count(), sessions = countDistinct(dt.rum.session.id), by: {origin, frontend.name}
 ```
 
-Expected: `web-gateway` and `<host>` → customer-portal, `:8081` → agent-console, `:8082` → underwriting, and no
-events for `:8083`.
+Expected: `web-gateway`, `<host>`, `<domain>` and `portal.<domain>` → customer-portal; `:8081` and `agents.<domain>`
+→ agent-console; `:8082` and `underwriting.<domain>` → underwriting; and no events for `:8083`, `control.<domain>`
+or `locust.<domain>`.

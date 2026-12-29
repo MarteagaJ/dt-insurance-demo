@@ -27,7 +27,7 @@ API prefixes on 8000-8002:
 
 * The prefix is stripped for the Java backends: `/api/self-service/` → `customer-self-service-backend:8080/`, `/api/policy/` → `policy-management-backend:8090/`, and `/api/customer-management/` → `customer-management-backend:8100/`. The last one supports WebSocket upgrades and unbuffered SockJS fallbacks for the STOMP chat. The gateway sends `X-Forwarded-Prefix`.
 * The path is passed through unchanged for the new services: `/api/quotes/` → quote-rating-service, `/api/claims` → claims-service, and `/api/invoices`, `/api/payments`, `/api/payouts` → billing-service.
-* `/api/flags` → feature-flag-service accepts only GET and HEAD and answers other methods with 403. The full API is on port 8003.
+* `/api/flags` → feature-flag-service accepts only GET and HEAD and answers other methods with 403. The full API is on port 8003 (and `control.<domain>` on 8000).
 * Any other `/api/...` path gets a JSON 404 instead of the SPA page.
 
 Every port also serves:

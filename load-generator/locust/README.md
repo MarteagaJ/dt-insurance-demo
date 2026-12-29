@@ -1,8 +1,12 @@
 # load-generator (Locust)
 
 Always-on API traffic through the `web-gateway`, so Dynatrace has realistic baselines and every problem pattern
-has traffic to act on. The web UI on port **8089** shows live statistics. The test starts automatically
-(`--autostart`) and never ends.
+has traffic to act on. The web UI on port **8089** shows live statistics (on Kubernetes also through the gateway
+as `http://locust.<domain>/` on port 80). The test starts automatically (`--autostart`) and never ends.
+
+Locust keeps the whole statistics history in memory and in the UI page, so both grow while it runs. On the
+always-on demo the page reached about 20 MB, and at the chart's 512Mi limit the pod is OOMKilled and restarts every
+4-5 days, which resets the history.
 
 ## User classes
 
@@ -55,5 +59,6 @@ docker build -t loadgen . && docker run -p 8089:8089 -e TARGET_BASE_URL=http://h
 pip install locust==2.32.4 && TARGET_BASE_URL=http://localhost:8000 locust -f locustfile.py --autostart
 ```
 
-Note: the upstream self-service backend rate-limits each client IP (`rate.limit.perMinute=60`). Behind the gateway, all
-traffic comes from one IP, so raise that limit (for example `RATE_LIMIT_PERMINUTE=100000`) or expect HTTP 429 failures.
+Note: the upstream self-service backend rate-limits each client IP (60 requests/minute). Behind the gateway all
+traffic comes from one IP, so this repo raises the default to 100000 (`RATE_LIMIT_PER_MINUTE`). If you lower it,
+expect HTTP 429 failures.

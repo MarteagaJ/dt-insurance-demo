@@ -241,7 +241,8 @@ from `selfservice.memoryLeak`), resource requests vs usage, and the Kubernetes a
 ### 4.12 Synthetic monitoring (complements the load generators)
 
 - **HTTP monitors** on `http://<gateway>/health` and `http://<gateway>/api/quotes/estimate?product=auto&age=35&postalCode=8640`, every 5
-  minutes from a public location (or a private Synthetic location in the VPC if the gateway's `loadBalancerSourceRanges` / the EC2 security group restricts access).
+  minutes from a public location. Where access is restricted (the gateway's `loadBalancerSourceRanges` on EKS; the EC2 + k3s security group,
+  which admits only the corporate VPN gateways and `allowed_cidrs`), use a private Synthetic location in the VPC or allow the location's addresses.
 - **Browser clickpath:** portal → Get a Quote → submit, using the same `data-testid` selectors the Playwright traffic uses.
 
 ---
@@ -350,4 +351,4 @@ fetch events
 | "Customers see errors in the browser" | `frontend.jsErrors` | RUM JS errors, affected sessions, Session Replay |
 | "Risk engine keeps crashing" | `risk.processCrash` | Process crash events, k8s restarts, Davis grouping |
 
-Reset everything with **Reset all** on the control panel (or `curl -X POST http://<gateway>:8003/api/flags/reset`), and Davis closes the problems.
+Reset everything with **Reset all** on the control panel (or `curl -X POST http://<gateway>:8003/api/flags/reset`; `:8083` on the k8s LoadBalancer, or `http://control.<domain>/api/flags/reset`), and Davis closes the problems.

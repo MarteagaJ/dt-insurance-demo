@@ -17,7 +17,7 @@ deploy.sh:  eksctl create cluster (cluster.yaml)  ->  gp3 StorageClass
 * Dynatrace tokens (scopes in [deploy/dynatrace/README.md](../../dynatrace/README.md)):
   operator token, data ingest token, app token (`DT_API_TOKEN`)
 * The GHCR images must be pullable: make the packages public once, or set `global.image.pullSecrets`
-  (see [deploy/README.md](../README.md#images))
+  (see [deploy/README.md](../../README.md#images))
 
 ## Deploy
 
@@ -54,6 +54,9 @@ Endpoints (NLB hostname printed at the end):
 | `http://<nlb>:8082/` | Underwriter console (8002) |
 | `http://<nlb>:8083/` | Feature flags / problem control panel (8003) |
 | `kubectl -n lakeside-mutual port-forward svc/load-generator 8089` | Locust UI |
+
+Port 80 also routes by host name (`agents.`, `underwriting.`, `control.`, `locust.<domain>`) if you point a wildcard
+DNS record (`*.<domain>`) at the NLB. That helps on networks that block 8081-8089, such as the corporate VPN.
 
 ## Tear down
 

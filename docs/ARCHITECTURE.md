@@ -39,6 +39,19 @@ Only the gateway is exposed outside the cluster or compose network.
 | 8002 | `policy-management-frontend` | Underwriters |
 | 8003 | `feature-flag-service` (UI + full API) | Demo presenter (problem control panel) |
 
+On Kubernetes the `web-gateway` Service maps these to ports 80, 8081, 8082 and 8083 (`gateway.service.ports`).
+
+Port 8000 also routes by host name, for networks that only allow port 80 (the corporate VPN firewall resets
+HTTP on 8081-8089). `<domain>` is any name that resolves to the gateway, for example `<ip-with-dashes>.sslip.io`.
+
+| Host on port 8000 | Same as |
+|---|---|
+| `agents.<domain>` | port 8001 |
+| `underwriting.<domain>` | port 8002 |
+| `control.<domain>` | port 8003 |
+| `locust.<domain>` | the Locust UI (`load-generator:8089`) |
+| any other host | the portal |
+
 On ports 8000-8002 the gateway also proxies these API prefixes.
 
 Upstream Java backends: the prefix is **stripped**.
@@ -56,7 +69,7 @@ New services: the path is **passed through unchanged**.
 | `/api/quotes/` | `http://quote-rating-service:8210` |
 | `/api/claims` | `http://claims-service:8220` |
 | `/api/invoices`, `/api/payments`, `/api/payouts` | `http://billing-service:8240` |
-| `/api/flags` | `http://feature-flag-service:8200` (GET only on 8000-8002) |
+| `/api/flags` | `http://feature-flag-service:8200` (GET and HEAD only on 8000-8002; the full API is on 8003 / `control.<domain>`) |
 
 The frontends use **relative** API base URLs (for example `REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND=/api/self-service`),
 so they work behind any hostname without rebuilding.
@@ -84,6 +97,9 @@ so they work behind any hostname without rebuilding.
 | `DEPLOYMENT_ENV` | `demo` | all (reported as `deployment.environment`) |
 | `LOG_FORMAT` | `json` | all new services (`text` for local dev) |
 | `RATE_LIMIT_PER_MINUTE` | `100000` | customer-self-service-backend (upstream allowed 60/min per IP, which throttles everything behind the gateway) |
+| `LAKESIDE_QUOTEREQUESTS_LISTLIMIT` | `200` | customer-self-service-backend and policy-management-backend: quote-request lists return the newest N (`?limit=0` returns all) |
+| `LAKESIDE_POLICIES_LISTLIMIT` | `200` | policy-management-backend: `GET /customers/{id}/policies` returns the newest N (`?limit=0` returns all) |
+| `JAVA_OPTS` | `-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError` | Java services: JVM options (heap at 60% of the container limit) |
 
 Every service exposes a health endpoint: Spring services use `/actuator/health`, new services use `GET /health` (returns 200 `{"status":"ok"}`).
 
@@ -224,12 +240,6 @@ Event types: `com.lakesidemutual.quote.generated`, `com.lakesidemutual.claim.sub
 `com.lakesidemutual.payment.completed`, `com.lakesidemutual.payout.completed`.
 For the Java policy flows the monitoring guide documents OneAgent business-event capture rules instead (no code).
 
-## 7. Images
-
-`ghcr.io/marteagaj/dt-insurance-demo/<service-name>:<tag>` (built by `.github/workflows/build-images.yml`). The `latest` tag tracks `main`.
-Every Dockerfile builds from its own service directory as the build context, uses multi-stage builds and runs as a non-root user where practical.
-Go binaries are built with `CGO_ENABLED=1` (dynamically linked) so OneAgent can also instrument them.
-
 ### 6.6 Token types (every service and the Java entrypoint implement the same rule)
 
 Dynatrace accepts two token types on the same `{DT_ENV_URL}` (`*.live.dynatrace.com`) endpoints. Only the
@@ -249,3 +259,9 @@ A platform token only grants what its owner's IAM policies allow, so the token o
 OpenPipeline ingest permissions. The Dynatrace OTel Collector configs read `DT_AUTH_SCHEME` (`Api-Token`
 by default; set `Bearer` for a platform token). The Dynatrace Operator's own tokens are separate; see
 deploy/dynatrace/README.md.
+
+## 7. Images
+
+`ghcr.io/marteagaj/dt-insurance-demo/<service-name>:<tag>` (built by `.github/workflows/build-images.yml`). The `latest` tag tracks `main`.
+Every Dockerfile builds from its own service directory as the build context, uses multi-stage builds and runs as a non-root user where practical.
+Go binaries are built with `CGO_ENABLED=1` (dynamically linked) so OneAgent can also instrument them.

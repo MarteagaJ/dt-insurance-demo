@@ -1,4 +1,4 @@
-# ![Lakeside Mutual Logo](../resources/logo-32x32.png) Lakeside Mutual: Spring Boot Admin
+# ![Lakeside Mutual Logo](../../resources/logo-32x32.png) Lakeside Mutual: Spring Boot Admin
 
 The Spring Boot Admin application monitors the other sample applications and provides various insights. For details, see the [project's GitHub page](https://github.com/codecentric/spring-boot-admin).
 
@@ -56,7 +56,7 @@ This optional admin UI has no database and no feature flags.
 Common to all Spring Boot services (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)):
 
 * **Container image**: built with `eclipse-temurin:21-jdk`, runs on `eclipse-temurin:21-jre` as a non-root user. `entrypoint.sh`
-  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
+  honours `JAVA_OPTS` (default `-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError`: heap at 60% of the container limit, leaving room for metaspace, threads and an injected OneAgent) and, when `OTEL_AUTO_INSTRUMENTATION=true`,
   adds the bundled OpenTelemetry Java agent (`/otel/opentelemetry-javaagent.jar`) with the export target resolved from
   `OTEL_EXPORT_TARGET`, `DT_ENV_URL`/`DT_API_TOKEN` or `OTEL_COLLECTOR_*` (section 6.2). OneAgent needs none of this.
 * **Logging**: `LOG_FORMAT=json` switches the console output to JSON (logstash-logback-encoder, MDC included, so `trace_id`/`span_id`
