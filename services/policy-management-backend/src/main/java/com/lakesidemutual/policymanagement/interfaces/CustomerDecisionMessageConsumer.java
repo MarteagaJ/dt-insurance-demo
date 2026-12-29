@@ -105,6 +105,11 @@ public class CustomerDecisionMessageConsumer {
 						policy.getInsurancePremium().getAmount(), policy.getInsurancePremium().getCurrency().getCurrencyCode());
 				Date policyCreationDate = new Date();
 				insuranceQuoteRequest.finalizeQuote(policyId, policyCreationDate);
+				// One line per issued policy, with the IDs that tie it to the quote request. Dynatrace captures the
+				// Quote-to-Policy business events from log lines like this one (docs/ARCHITECTURE.md §6.5).
+				logger.info("Policy {} issued for insurance quote request {} (customer {}, premium {} {} per month)",
+						policyId, insuranceQuoteRequest.getId(), policy.getCustomerId().getId(),
+						policy.getInsurancePremium().getAmount(), policy.getInsurancePremium().getCurrency().getCurrencyCode());
 
 				PolicyCreatedEvent policyCreatedEvent = new PolicyCreatedEvent(policyCreationDate, insuranceQuoteRequest.getId(), policyId);
 				customerSelfServiceMessageProducer.sendPolicyCreatedEvent(policyCreatedEvent);
