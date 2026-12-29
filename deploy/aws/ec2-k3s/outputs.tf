@@ -51,3 +51,8 @@ output "bootstrap_log" {
   description = "Follow the installation (5-15 minutes after apply)."
   value       = "sudo tail -f /var/log/lakeside-bootstrap.log"
 }
+
+output "ingress_sources" {
+  description = "Source CIDRs allowed through the security group, with where each comes from."
+  value       = local.ingress_sources
+}

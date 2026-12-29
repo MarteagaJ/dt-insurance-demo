@@ -241,7 +241,7 @@ from `selfservice.memoryLeak`), resource requests vs usage, and the Kubernetes a
 ### 4.12 Synthetic monitoring (complements the load generators)
 
 - **HTTP monitors** on `http://<gateway>/health` and `http://<gateway>/api/quotes/estimate?product=auto&age=35&postalCode=8640`, every 5
-  minutes from a public location (or a private Synthetic location in the VPC if the gateway's `loadBalancerSourceRanges` / `allowed_cidr` restricts access).
+  minutes from a public location (or a private Synthetic location in the VPC if the gateway's `loadBalancerSourceRanges` / the EC2 security group restricts access).
 - **Browser clickpath:** portal → Get a Quote → submit, using the same `data-testid` selectors the Playwright traffic uses.
 
 ---

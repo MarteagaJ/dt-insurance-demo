@@ -4,8 +4,11 @@ aws_region    = "us-east-1"
 name          = "lakeside-mutual-demo"
 instance_type = "m6i.xlarge"
 
-# Your public IP (curl -s https://checkip.amazonaws.com) as /32, or your office range.
-allowed_cidr = "203.0.113.10/32"
+# Inbound access (SSH, portal, consoles, Locust). Put the corporate full-tunnel VPN gateway hostnames in a
+# git-ignored vpn.auto.tfvars (internal data, never commit it):
+#   dynatrace_vpn_gateways = ["<gateway-1>.example.com", "<gateway-2>.example.com"]
+# Extra sources, e.g. your own IP (curl -s https://checkip.amazonaws.com) as /32:
+# allowed_cidrs = ["203.0.113.10/32"]
 
 # SSH (optional; SSM Session Manager always works). Import a local public key:
 #   ssh-keygen -t ed25519 -f ~/.ssh/lakeside-demo -C lakeside-demo

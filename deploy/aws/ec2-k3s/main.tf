@@ -9,6 +9,10 @@ terraform {
       source  = "hashicorp/aws"
       version = ">= 5.40, < 7.0"
     }
+    dns = {
+      source  = "hashicorp/dns"
+      version = ">= 3.4, < 4.0"
+    }
   }
 }
 
@@ -112,47 +116,68 @@ locals {
   subnet_id = var.create_vpc ? aws_subnet.public[0].id : sort(data.aws_subnets.default[0].ids)[0]
 }
 
+# Inbound sources: the public IPs of the Dynatrace GlobalProtect VPN gateways (resolved from DNS at plan
+# time, so a gateway that moves is picked up by the next apply) plus any extra CIDRs.
+data "dns_a_record_set" "vpn_gateway" {
+  for_each = var.allow_dynatrace_vpn ? toset(var.dynatrace_vpn_gateways) : toset([])
+  host     = each.value
+}
+
+locals {
+  vpn_cidrs = {
+    for host, rec in data.dns_a_record_set.vpn_gateway :
+    host => [for ip in rec.addrs : "${ip}/32"]
+  }
+
+  # source CIDR => label used in the rule description
+  ingress_sources = merge(
+    { for cidr in concat(var.allowed_cidrs, var.allowed_cidr == null ? [] : [var.allowed_cidr]) : cidr => "allowed_cidrs" },
+    merge([for host, cidrs in local.vpn_cidrs : { for cidr in cidrs : cidr => "Dynatrace VPN ${split(".", host)[0]}" }]...),
+  )
+
+  ingress_ports = {
+    ssh      = { from = 22, to = 22, what = "SSH" }
+    portal   = { from = 80, to = 80, what = "customer portal" }
+    consoles = { from = 8081, to = 8083, what = "agent/underwriter consoles, control panel" }
+    locust   = { from = 8089, to = 8089, what = "Locust UI" }
+  }
+
+  ingress_rules = merge([
+    for port_key, port in local.ingress_ports : {
+      for cidr, label in local.ingress_sources :
+      "${port_key}|${cidr}" => { cidr = cidr, from = port.from, to = port.to, description = "${port.what} from ${label}" }
+    }
+  ]...)
+}
+
 resource "aws_security_group" "this" {
   name        = "${var.name}-sg"
   description = "Lakeside Mutual demo: SSH, gateway and Locust from allowed_cidr only"
   vpc_id      = local.vpc_id
   tags        = { Name = "${var.name}-sg" }
+
+  lifecycle {
+    # The description is immutable (changing it replaces the group); the rules below hold the real policy.
+    ignore_changes = [description]
+  }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "ssh" {
-  security_group_id = aws_security_group.this.id
-  description       = "SSH"
-  cidr_ipv4         = var.allowed_cidr
-  ip_protocol       = "tcp"
-  from_port         = 22
-  to_port           = 22
-}
+resource "aws_vpc_security_group_ingress_rule" "this" {
+  for_each = local.ingress_rules
 
-resource "aws_vpc_security_group_ingress_rule" "portal" {
   security_group_id = aws_security_group.this.id
-  description       = "Gateway: customer portal"
-  cidr_ipv4         = var.allowed_cidr
+  description       = each.value.description
+  cidr_ipv4         = each.value.cidr
   ip_protocol       = "tcp"
-  from_port         = 80
-  to_port           = 80
-}
+  from_port         = each.value.from
+  to_port           = each.value.to
 
-resource "aws_vpc_security_group_ingress_rule" "consoles" {
-  security_group_id = aws_security_group.this.id
-  description       = "Gateway: agent and underwriter consoles, problem control panel"
-  cidr_ipv4         = var.allowed_cidr
-  ip_protocol       = "tcp"
-  from_port         = 8081
-  to_port           = 8083
-}
-
-resource "aws_vpc_security_group_ingress_rule" "locust" {
-  security_group_id = aws_security_group.this.id
-  description       = "Locust UI"
-  cidr_ipv4         = var.allowed_cidr
-  ip_protocol       = "tcp"
-  from_port         = 8089
-  to_port           = 8089
+  lifecycle {
+    precondition {
+      condition     = length(local.ingress_sources) > 0
+      error_message = "No inbound sources: set allow_dynatrace_vpn = true and/or allowed_cidrs."
+    }
+  }
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {

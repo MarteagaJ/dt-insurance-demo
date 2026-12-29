@@ -124,6 +124,6 @@ Without OneAgent, set `OTEL_AUTO_INSTRUMENTATION=true` for the OTel-only mode.
 * Images public (or pull secret set), tag pinned for releases.
 * `DT_API_TOKEN` includes `events.ingest` (flag events -> Davis root cause) and `bizevents.ingest`.
 * Operator + DynaKube installed **before** the app (or `kubectl rollout restart deploy` afterwards).
-* Restrict the exposed ports (`ALLOWED_CIDRS` on EKS, `allowed_cidr` on EC2).
+* Restrict the exposed ports (`ALLOWED_CIDRS` on EKS; on EC2 `dynatrace_vpn_gateways` plus `allowed_cidrs`).
 * Problem patterns are all off by default; drive them from the control panel (gateway port 8003 / service port 8083),
   or schedule them with `CHAOS_SCHEDULE`.

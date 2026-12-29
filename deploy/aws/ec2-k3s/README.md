@@ -6,7 +6,7 @@ ports straight on the instance, so there is no load balancer to pay for.
 
 ```
 terraform apply
-  -> security group (22, 80, 8081-8083, 8089 from allowed_cidr only), IAM role (SSM), EIP
+  -> security group (22, 80, 8081-8083, 8089 from the VPN gateways + allowed_cidrs only), IAM role (SSM), EIP
   -> SSM SecureString parameters with the Dynatrace tokens
   -> EC2 Ubuntu 24.04 + user data (cloud-init.sh.tftpl):
        read tokens from SSM -> git clone repo_url@repo_branch -> bootstrap.sh:
@@ -29,7 +29,7 @@ terraform apply
 
 ```bash
 cd deploy/aws/ec2-k3s
-cp terraform.tfvars.example terraform.tfvars        # set allowed_cidr, dt_env_url, owner_email, ...
+cp terraform.tfvars.example terraform.tfvars        # set dt_env_url, owner_email, ... (allowed_cidrs optional)
 export TF_VAR_dt_operator_token=dt0c01....
 export TF_VAR_dt_ingest_token=dt0c01....
 export TF_VAR_dt_api_token=dt0c01....
@@ -113,10 +113,26 @@ EBS volume gets them explicitly, since default tags do not reach it. EC2 and EBS
 
 Changing a tag value is an in-place update (`terraform apply`), not a replacement.
 
+## Who can reach the demo
+
+The security group allows SSH (22), the customer portal (80), the consoles (8081-8083) and Locust (8089) from:
+
+* **Anyone on a corporate full-tunnel VPN gateway.** List the gateway hostnames in a git-ignored
+  `vpn.auto.tfvars` (`dynatrace_vpn_gateways = [...]`; ask your network team for them, and never commit them).
+  Terraform resolves each hostname and allows its public IP as /32, so a gateway that changes IP is picked up by
+  the next `terraform apply`.
+* **`allowed_cidrs`**: optional extra ranges such as an office network or your own IP (also in git-ignored tfvars).
+
+Split-tunnel VPN profiles only tunnel internal traffic: the demo then sees your own ISP address and refuses it.
+Connect to a full-tunnel gateway, or add your IP to `allowed_cidrs`. To check which address the demo will see:
+`curl -s https://checkip.amazonaws.com` while connected. `terraform output ingress_sources` lists what is allowed.
+SSM Session Manager works from anywhere.
+
 ## Security notes
 
-* Every inbound port is limited to `allowed_cidr`. ServiceLB ignores `loadBalancerSourceRanges`, so the security
-  group is the only filter: keep it tight.
+* Every inbound port is limited to the VPN gateways plus `allowed_cidrs` (see [Who can reach the
+  demo](#who-can-reach-the-demo)). ServiceLB ignores `loadBalancerSourceRanges`, so the security group is the only
+  filter: keep it tight.
 * Tokens live in SSM Parameter Store (SecureString, AWS-managed KMS key) and in Kubernetes Secrets on the instance.
   They are **also in the Terraform state** (marked sensitive, not printed): use an encrypted remote backend for shared use.
 * IMDSv2 is enforced; the instance role can read only `/<name>/*` parameters plus the SSM agent permissions.

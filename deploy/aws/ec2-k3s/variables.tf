@@ -22,12 +22,36 @@ variable "root_volume_size" {
   default     = 60
 }
 
-variable "allowed_cidr" {
-  description = "CIDR allowed to reach SSH (22), the gateway (80, 8081-8083) and Locust (8089), e.g. \"203.0.113.10/32\"."
-  type        = string
+variable "allow_dynatrace_vpn" {
+  description = "Allow SSH (22), the gateway (80, 8081-8083) and Locust (8089) from the VPN gateway hostnames in dynatrace_vpn_gateways."
+  type        = bool
+  default     = true
+}
+
+variable "dynatrace_vpn_gateways" {
+  description = "Full-tunnel corporate VPN gateway hostnames; each A record is allowed as /32. Internal data: set it in a git-ignored *.auto.tfvars file, never in tracked files."
+  type        = list(string)
+  default     = []
+}
+
+variable "allowed_cidrs" {
+  description = "Extra IPv4 CIDRs allowed to reach SSH, the gateway and Locust, e.g. [\"203.0.113.10/32\"] for an office range or another VPN egress range. Keep real values in git-ignored tfvars."
+  type        = list(string)
+  default     = []
 
   validation {
-    condition     = can(cidrhost(var.allowed_cidr, 0))
+    condition     = alltrue([for c in var.allowed_cidrs : can(cidrhost(c, 0))])
+    error_message = "Every allowed_cidrs entry must be a valid IPv4 CIDR such as 203.0.113.10/32."
+  }
+}
+
+variable "allowed_cidr" {
+  description = "Deprecated: use allowed_cidrs. A single extra CIDR, kept so older terraform.tfvars files still work."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.allowed_cidr == null || can(cidrhost(coalesce(var.allowed_cidr, "0.0.0.0/32"), 0))
     error_message = "allowed_cidr must be a valid IPv4 CIDR such as 203.0.113.10/32."
   }
 }
