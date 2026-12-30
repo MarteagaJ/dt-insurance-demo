@@ -83,3 +83,7 @@ sent from code).
   narrowed, fallback added); both read back identical to the files. Bizevents cast pipeline created and its route
   appended (position 4 of 4). All 11 dashboard tile queries still run. Events from before the fix (false expiries,
   late step 1) stay in the data and age out of the dashboards' timeframe.
+- [ ] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
+  frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
+  flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.
+  The docs don't say whether the app's scheduled evaluation or an edit in the Business Flow app creates it.

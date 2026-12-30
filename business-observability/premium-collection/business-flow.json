@@ -18,7 +18,9 @@
     },
     "priority": "high",
     "bizeventBuckets": [],
-    "isSmartscapeTopologyEnabled": false,
+    "isSmartscapeTopologyEnabled": true,
+    "monitoringFrequencyInHours": 1,
+    "monitoringTimeframeInHours": 1,
     "isDefaultQueryLimitIgnored": false,
     "steps": [
       {

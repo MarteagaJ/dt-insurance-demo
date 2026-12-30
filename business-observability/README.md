@@ -56,6 +56,11 @@ HTTP capture rules (`capture/http-*.json`, scoped to the OneAgent host group of 
 `skills/dt-bizobs-configurator/scripts/op_route_append.py`), Business Flows (`business-flow.json`), dashboards (`dashboard.json`). Each `design.md` holds
 the reasoning, the evidence and the checks.
 
+The flows are set as Smartscape entities (`isSmartscapeTopologyEnabled` in `business-flow.json`, at most five per
+tenant). That lets the Problems app list a flow as affected when an IT problem touches the hosts or processes behind its
+business events; seeing that needs the `business-analytics:business-flows:read` permission, and creating the entity
+needs `business-analytics:business-flows:write`. KPI alerts on a flow are the other link to problems; none are set up here.
+
 ## Layout
 
 One folder per business flow:

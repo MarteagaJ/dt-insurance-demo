@@ -48,3 +48,7 @@ through the API without a browser.
 - [x] Phase 5 capture config (logs pipeline + appended logs route)
 - [x] Phase 7 Business Flow
 - [x] Phase 8 dashboard
+- [ ] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
+  frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
+  flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.
+  The docs don't say whether the app's scheduled evaluation or an edit in the Business Flow app creates it.
