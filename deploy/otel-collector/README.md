@@ -20,7 +20,7 @@ events: Dynatrace captures them from spans, logs and RUM user events.)
 
 | File | Use |
 |---|---|
-| `config.yaml` | Docker / VM: OTLP gRPC+HTTP receivers -> memory_limiter -> cumulativetodelta (metrics) -> batch -> `otlp_http` to `${DT_ENV_URL}/api/v2/otlp` with `Authorization: Api-Token ${DT_API_TOKEN}` |
+| `config.yaml` | Docker / VM: OTLP gRPC+HTTP receivers -> memory_limiter -> cumulativetodelta (metrics) -> batch -> `otlp_http` to `${DT_ENV_URL}/api/v2/otlp` with `Authorization: ${DT_AUTH_SCHEME:-Api-Token} ${DT_API_TOKEN}` |
 | `config-k8s.yaml` | Same plus `k8sattributes` (pod, namespace, node, deployment, `metadata.dynatrace.com/*` annotations) |
 | `k8s/otel-collector.yaml` | ServiceAccount + ClusterRole/Binding (for k8sattributes) + ConfigMap (embeds `config-k8s.yaml`) + Deployment + Service |
 

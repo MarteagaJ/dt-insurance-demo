@@ -168,8 +168,8 @@ SSM Session Manager works from anywhere.
 
 The k3s overlay (`values-k3s.yaml`) gives each Java backend a 1280Mi limit (576Mi request). The JVM heap is 60% of
 the limit (`JAVA_OPTS`, the entrypoint default), so metaspace, threads and the injected OneAgent fit in the rest.
-`browser-traffic` gets 2560Mi for its two Chromium sessions. The per-customer list caps keep the shared demo
-customer's quote requests and policies from filling the heap (`LAKESIDE_QUOTEREQUESTS_LISTLIMIT`,
+`browser-traffic` gets 2560Mi for its two Chromium sessions. The per-customer list caps keep the busiest demo
+customers' quote requests and policies from filling the heap (`LAKESIDE_QUOTEREQUESTS_LISTLIMIT`,
 `LAKESIDE_POLICIES_LISTLIMIT`, default 200). Check restarts with `kubectl -n lakeside-mutual get pods` and the last
 reason with `kubectl -n lakeside-mutual describe pod <pod> | grep -A3 'Last State'`. Data is never pruned; to start
 fresh, delete the Postgres PVC and restart.

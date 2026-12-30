@@ -42,7 +42,7 @@ DynaKube secret format). The app token can be a platform token (recommended) or 
 How the OTel side fits in:
 
 * **OneAgent mode (default)**: OneAgent traces Java/Node/.NET/Go/nginx. The Python and Go services
-  also send OTel traces/metrics/logs with the app token (`OTEL_EXPORT_TARGET=auto` resolves to `dynatrace`).
+  also send OTel traces/metrics/logs, and the .NET and Node services their custom OTel metrics, with the app token (`OTEL_EXPORT_TARGET=auto` resolves to `dynatrace`).
   OneAgent and OTel spans join the same distributed traces through W3C trace context.
 * **Collector mode**: set the chart's `otel.collectorEndpoint`. The app then needs no OTLP scopes (only
   `events.ingest` for flag-change events), and the collector holds a token with the three ingest

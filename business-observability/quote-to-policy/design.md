@@ -38,19 +38,35 @@ where they are lost (rejected or expired).
 | 3x | Quote expired (isError) | yes | logs `customer-self-service-backend`: "The insurance quote for insurance quote request N has expired." | `lakeside-mutual.quote-to-policy.quote-expired` | parsed | quoteRequestId |
 | 4 | Policy issued | yes | logs `policy-management-backend`: "Policy P issued for insurance quote request N (customer C, premium A CUR per month)" (**new log line**, see below) | `lakeside-mutual.quote-to-policy.policy-issued` | parsed | quoteRequestId, policyId, customerId, monthlyPremium, currency |
 
-Step 4 has no evidence today: the policy is created in `CustomerDecisionMessageConsumer` without a log line that ties the
-policy ID to the quote request. The design adds one `logger.info` line there (no business event is sent from code).
+Step 4 had no evidence at design time: the policy was created in `CustomerDecisionMessageConsumer` without a log line
+that ties the policy ID to the quote request. Commit 710b618 added one `logger.info` line there (no business event is
+sent from code).
+
+### Known issues (found 2026-12-29, after deployment)
+
+- **Step 1 fires after step 2.** "The insurance quote request N has been accepted." is logged when policy-management's
+  quote *response* reaches customer-self-service-backend, not when the customer submits the request. In live data
+  `quote-requested` never preceded `quote-offered` (0 of 146 request IDs in one hour), and requests that are never
+  answered have no step 1. Neither backend logs the request ID on arrival, so a true "requested" step needs a new log
+  line (or a capture rule on `POST /insurance-quote-requests`).
+- **Issued policies also count as expired.** Upstream `PolicyCreatedMessageConsumer` logs "The insurance quote for
+  insurance quote request N has expired." when a policy is created, so the step 3x matcher also fires for issued
+  policies (23 of 24 issued requests in a two-hour sample). The matcher needs to exclude that logger, or the message
+  needs correcting.
+- **Fallback premiums have no step 2.** When quote-rating-service fails, the backend logs "Automatic quote:
+  quote-rating-service failed for request N ... using the local premium ..." instead, which the step 2 matcher does not
+  catch.
 
 ## Review gates
 
 - Sensitive fields: none. `customerId` is a pseudonymous ID; no names, emails or addresses are captured.
 - Estimated volume: about 215 quote requests per hour, so about 800 business events per hour across all steps.
-- Steps that cannot correlate: none once step 4's log line is deployed.
+- Steps that cannot correlate: none (step 4's log line is deployed).
 - Routing shadowing check: none of the 8 existing logs routes matches these OneAgent lines (they reach `logs:default`).
 
 ## Applied (2026-12-29)
 
-- [ ] policy-management-backend log line deployed (committed and built; waiting for the instance restart)
+- [x] policy-management-backend log line deployed (instance restarted 2026-12-29; `policy-issued` events verified)
 - [x] Phase 5 capture config (logs pipeline + appended logs route)
 - [x] Phase 7 Business Flow
 - [x] Phase 8 dashboard

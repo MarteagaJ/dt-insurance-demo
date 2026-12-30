@@ -34,7 +34,7 @@ Alternatively, you can download and install the Spring Tool Suite:
       4. Click *Finish* to import the project
 4. Right-click on the project and select Run As -> Spring Boot App to start the application
 
-By default, the Spring Boot application starts on port 8090. Additionally, it provides an [ActiveMQ](http://activemq.apache.org/) message queue on port 61613.
+By default, the Spring Boot application starts on port 8090. Additionally, it provides an [ActiveMQ](http://activemq.apache.org/) message queue on ports 61613 (STOMP, used by the risk management server) and 61616 (OpenWire, used by the Customer Self-Service backend).
 
 If any of these ports is already used by a different application, you can change it in the `src/main/resources/application.properties` file.
 
@@ -51,7 +51,7 @@ Suite and then click on `Run As -> JUnit Test`. The test classes are located in 
 ## Logging
 The Policy Management Backend uses [SLF4J (Simple Logging Facade for Java)](https://www.slf4j.org) to write logs to the console. SLF4J loggers have various log levels to denote
 the importance of a log entry. For example, `ERROR` log entries are considered more important than `WARN` log entries which in turn are more important than `INFO` log entries.
-You can configure the granularity of the log output by setting the root level in the `src/main/resources/logback.xml` file. By default it is set to `INFO` which means
+You can configure the granularity of the log output by setting the root level in the `src/main/resources/logback-spring.xml` file. By default it is set to `INFO` which means
 that `DEBUG` log entries are not shown. Alternatively, you could change it to `DEBUG` to see all log output or you could change it to `WARN` to hide the `INFO` log entries
 and only show warnings and errors.
 
@@ -99,6 +99,13 @@ the same code path as the underwriter UI (`PATCH /insurance-quote-requests/{id}`
 the coverage as policy limit and a 30-day expiration). If the rating service fails, a locally computed premium is used (WARN log).
 The customer still accepts or rejects the quote in the self-service backend; once a policy is created (by acceptance or by
 `POST /policies`), the first monthly premium invoice is opened asynchronously in billing-service (failures are only logged).
+
+**Business-event log lines**: the Quote-to-Policy flow in Dynatrace parses these INFO messages, so keep their wording
+(`business-observability/quote-to-policy/capture/pipeline-logs.json` matches the exact text):
+
+* `Automatic quote: quote-rating-service rated request N (product) at P CUR per month (quoteId=Q)`
+* `The insurance quote for request N has been accepted` / `... has been rejected`
+* `Policy P issued for insurance quote request N (customer C, premium A CUR per month)`
 
 Problem patterns:
 

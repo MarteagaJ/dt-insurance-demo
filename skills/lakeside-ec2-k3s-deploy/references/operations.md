@@ -48,8 +48,10 @@ state. The running demo is not affected by expired local credentials.
   `len(vpn_ports)` rules and each `allowed_cidrs` entry costs one per port (22, 80, 8081-8083, 8089 = 4 port
   rules). Keep VPN sources to `["ssh", "portal"]`.
 * **Diagnosing "it doesn't load"**: from the user's machine, `curl -s https://checkip.amazonaws.com` shows the
-  address AWS will see. On a full-tunnel VPN that is usually the gateway's own IP (its DNS A record), but some VPN
-  clients route IP-check sites outside the tunnel, so the home address can show up. The reliable check is from
+  address AWS will see. On a full-tunnel VPN that is often, but not always, the gateway's DNS A record: one gateway's
+  traffic has been seen leaving from an unrelated address, which the allowlist then refuses (only the open model or
+  adding that address helps). Some VPN clients also route IP-check sites outside the tunnel, so the home address can
+  show up. The reliable check is from
   the instance side: once SSH works, `echo $SSH_CLIENT` shows the source address; otherwise watch with
   `sudo tcpdump -ni any port 80` on the instance while the user loads the page. Compare with
   `terraform output ingress_sources`. A refused connection or a timeout on port

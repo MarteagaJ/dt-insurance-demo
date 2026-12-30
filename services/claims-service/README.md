@@ -19,7 +19,7 @@ Claim response fields: `id`, `customerId`, `policyId`, `claimType`, `amount`, `c
 
 ## Flow
 
-1. `GET {POLICYMANAGEMENT_BASEURL}/policies/{policyId}`. A `404` returns `422 policy_not_found`.
+1. `GET {POLICYMANAGEMENT_BASEURL}/policies/{policyId}`. A `400` or `404` returns `422 policy_not_found`.
 2. `claims.validate_coverage` span (where `claims.errorRate` injects failures).
 3. `claims.document_processing` span (where `claims.slowDocumentProcessing` injects latency).
 4. `POST {FRAUD_SERVICE_URL}/api/fraud/score`.
@@ -64,7 +64,7 @@ status `pending` and the reason in `statusReason`.
 * **Metrics**: `claims.submitted` (counter: `claim_type`, `decision`), `claims.amount` (histogram),
   `claims.processing.duration` (histogram, ms).
 * **Logs**: JSON on stdout with `trace_id`/`span_id`. Log records are also exported via the OTel log bridge.
-* **Business context**: the `claim … received` and `claim … decided` log lines (and the spans) carry `claim.*` fields:
+* **Business context**: the `claim … received` and `claim … decided` log lines carry `claim.*` fields (the spans carry the subset listed above):
   id, type, amount, currency, status, reason, fraud score and decision, payout id and status, processing time, plus
   `policy.id` and `customer.id`. The service sends no business events: Dynatrace captures them from these logs and spans
   ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).

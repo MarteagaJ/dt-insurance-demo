@@ -46,11 +46,13 @@ New services: `GET /api/quotes/estimate?product&age&postalCode&coverage`, `POST 
 | `MIN_USERS` / `MAX_USERS` | `5` / `25` | Diurnal range |
 | `DIURNAL_PEAK_HOUR_UTC` / `DIURNAL_PERIOD_HOURS` | `15` / `24` | Peak time and period of the sine wave (shorten the period to demo the shape) |
 | `JITTER_PCT` | `10` | Random jitter as a percentage of the range, re-rolled every minute |
-| `LOCUST_USERS` / `LOCUST_SPAWN_RATE` | `10` / `2` | Used when `LOAD_SHAPE=constant` |
+| `LOCUST_USERS` / `LOCUST_SPAWN_RATE` | `10` / `2` | Used when `LOAD_SHAPE=constant` (compose and Helm set the spawn rate to `1`) |
 | `SUMMARY_INTERVAL_SECONDS` | `60` | Summary log line interval |
 | `DEMO_USERS` / `DEMO_USER_SKEW` / `DEMO_USER_SEED` | `50` / `0.8` / `7` | Seeded customers to log in as, and how skewed the picks are (see [browser README](../browser/README.md#users-and-returning-visitors)) |
 | `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` | unset | Pin every portal login to this one user instead |
 | `SIGNUP_RATIO` | `0.4` | Share of portal visits that sign up a fresh customer |
+| `SIGNUP_PASSWORD` | `loadgen-Passw0rd` | Password of the customers the load signs up |
+| `READY_TIMEOUT_SECONDS` | `600` | How long Locust waits for a demo login through the gateway to work before it starts the load anyway |
 
 ## Run
 

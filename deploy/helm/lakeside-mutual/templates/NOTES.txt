@@ -35,7 +35,7 @@ Load generator (Locust, LOAD_SHAPE={{ .Values.loadGenerator.loadShape }}, {{ .Va
   kubectl -n {{ .Release.Namespace }} port-forward svc/load-generator 8089:{{ .Values.loadGenerator.service.port }}   ->  http://localhost:8089
 {{- end }}
 {{- if .Values.browserTraffic.enabled }}
-Browser traffic: {{ .Values.browserTraffic.concurrency }} Playwright session(s) against the portal and agent console.
+Browser traffic: {{ .Values.browserTraffic.concurrency }} Playwright session(s) against the portal, the agent console and the underwriter console.
 {{- end }}
 
 Telemetry:

@@ -21,7 +21,7 @@ Alternatively, you can download and install the Spring Tool Suite:
 3. Import the project:<br>
       1. Go to File -> Import -> Maven -> Existing Maven Projects
       2. Select the `LakesideMutual` repository as the root directory
-      3. Enable the check mark for the `customer-core` project
+      3. Enable the check mark for the `spring-boot-admin` project
       4. Click *Finish* to import the project
 4. Right-click on the project and select Run As -> Spring Boot App to start the application
 

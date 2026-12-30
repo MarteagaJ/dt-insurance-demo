@@ -1,6 +1,6 @@
 # web-gateway
 
-The edge entry point of the Lakeside Mutual demo (see [docs/ARCHITECTURE.md §2](../../docs/ARCHITECTURE.md)). It is an `nginx:1.27-alpine` image and the only service exposed outside the cluster or compose network. It is also where agentless Dynatrace RUM gets injected.
+The edge entry point of the Lakeside Mutual demo (see [docs/ARCHITECTURE.md §2](../../docs/ARCHITECTURE.md)). It is an `nginx:1.27-alpine` image and the main service exposed outside the cluster or compose network (the Locust UI on 8089 is the only other published app port). It is also where agentless Dynatrace RUM gets injected.
 
 | Port | `/` goes to | API prefixes |
 |---|---|---|

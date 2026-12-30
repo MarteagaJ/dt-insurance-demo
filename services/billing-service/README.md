@@ -78,9 +78,17 @@ Code lives in `internal/telemetry` (duplicated in payment-gateway-mock, so each 
 
   `otelhttp` also records the standard HTTP server and client metrics.
 * **Logs**: `log/slog` JSON on stdout with `trace_id` and `span_id`, plus the OTel log bridge (`otelslog`) when the target is not `none`.
-* **Business context** (§6.5): the log lines `invoice created`, `payment completed`, `payment failed at the payment gateway`,
-  `payout completed` and `payout failed at the payment gateway` carry `payment.id` / `payout.id`, `invoice.id`, `claim.id`,
-  `customer.id`, `amount`, `currency`, `method` and the status. The service sends no business events: Dynatrace captures them
+* **Business context** (§6.5): every business log line carries `customer.id`, `amount` and `currency`, plus:
+
+  | Log line | Extra fields |
+  |---|---|
+  | `invoice created` | `invoice.id`, `policy.id` |
+  | `payment completed` | `payment.id`, `invoice.id` (empty for ad-hoc payments), `method`, `payment.status`, `gateway.transaction.id` |
+  | `payment failed at the payment gateway` | `payment.id`, `invoice.id`, `method`, `payment.status`, `error` |
+  | `payout completed` | `payout.id`, `claim.id`, `payout.status`, `gateway.transaction.id` |
+  | `payout failed at the payment gateway` | `payout.id`, `claim.id`, `payout.status`, `error` |
+
+  The service sends no business events: Dynatrace captures them
   from these logs and spans ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
 
 ### OneAgent and OpenTelemetry

@@ -42,7 +42,8 @@ deploy/aws/ec2-k3s/                    Terraform (EC2 + k3s) + bootstrap.sh for 
 scripts/run-local.sh, stop-local.sh    no-container local run
 scripts/smoke_test.py                  end-to-end check against any deployment
 .github/workflows/build-images.yml     builds and pushes all images to GHCR
-.github/workflows/validate.yml         helm lint/template + kubeconform, compose config, terraform fmt/validate, shellcheck
+.github/workflows/validate.yml         helm lint/template + kubeconform, compose config, terraform fmt/validate, shellcheck,
+                                       demo user lists in sync, no business events sent from code
 .github/workflows/smoke-test.yml       smoke test on a full compose stack after each image build
 ```
 
@@ -131,8 +132,9 @@ Without OneAgent, set `OTEL_AUTO_INSTRUMENTATION=true` for the OTel-only mode.
 * Images public (or pull secret set), tag pinned for releases.
 * `DT_API_TOKEN` includes `events.ingest` (flag events -> Davis root cause).
 * Operator + DynaKube installed **before** the app (or `kubectl rollout restart deploy` afterwards).
-* Restrict the exposed ports (`ALLOWED_CIDRS` on EKS; on EC2 `dynatrace_vpn_gateways` plus `allowed_cidrs`).
+* Decide who can reach the exposed ports (`ALLOWED_CIDRS` on EKS; on EC2 `allowed_cidrs`, plus `dynatrace_vpn_gateways`
+  while `allow_dynatrace_vpn` is true). `["0.0.0.0/0"]` makes the control panel and Locust public.
 * Problem patterns are all off by default; drive them from the control panel (gateway port 8003 / service port 8083 /
   `control.<domain>` on port 80), or schedule them with `CHAOS_SCHEDULE`.
-* Data is never pruned. Per-customer lists are capped at the newest 200 so the shared demo customer stays loadable;
+* Data is never pruned. Per-customer lists are capped at the newest 200 so the busiest demo customers stay loadable;
   wipe the Postgres volume/PVC to start fresh.

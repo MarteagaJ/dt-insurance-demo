@@ -136,11 +136,9 @@ The resolved target and endpoint are logged at startup; the token never is.
 The service sends no business events. Every estimate and rating puts the quote's business fields on the span and on the
 request log line: `quote.id`, `quote.channel` (`estimate` or `rate`), `quote.product`, `quote.insurance_type`,
 `quote.monthly_premium`, `quote.annual_premium`, `quote.currency`, `quote.risk_score`, `quote.risk_band`,
-`quote.coverage_amount`, `quote.deductible`, `quote.age_band`, `quote.territory`, and for ratings `customer.id`.
+`quote.coverage_amount`, `quote.deductible`, `quote.age_band`, `quote.territory`, and for ratings `customer.id` and
+`quote.customer_data` (`customer-core`, `unavailable` or `not-requested`).
 Dynatrace captures business events from those ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
-
-`data`: `quoteId, channel, product, insuranceType, monthlyPremium, annualPremium, currency, riskScore, riskBand,
-coverageAmount, deductible, age, ageBand, territory`, plus `customerId` and `customerData` on `/rate`.
 
 ### Logs
 

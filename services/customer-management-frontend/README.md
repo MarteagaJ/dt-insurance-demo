@@ -22,7 +22,7 @@ First you need to start the Customer Management backend and the Customer Self-Se
 
 Run the command `npm start` in order to launch the Customer Management frontend. This will start a development server and automatically loads the application's home page (http://localhost:3020/ by default) in a new browser tab. By default, the application starts on port 3020. If this port is already used by a different application, you can change it in the `.env` file.
 
-To discover the location of the backend services, two variables are used (see [.env](.env)). They can be overridden using environment variables. When running in production, [React Env](https://github.com/andrewmclagan/react-env) can be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
+To discover the location of the backend services, these variables are used (see [env.defaults](env.defaults)). They can be overridden using environment variables. When running in production, [React Env](https://github.com/andrewmclagan/react-env) can be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
 
 To stop the application press `Ctrl+C` in the shell that was used to start the application and close the corresponding browser tab. Note that this only stops the Customer Management frontend but not the Customer Self-Service backend or the Customer Management backend.
 
@@ -38,6 +38,12 @@ The app runs behind the [web-gateway](../web-gateway) (port 8001) and uses relat
 
 For `npm start`, the CRA dev server proxies `/api` to a gateway at `http://localhost:8000`. Absolute URLs (for example `http://localhost:8100`) also work.
 
-Test ids for `browser-traffic`: `customer-search` (search input) and `customer-row` (each row of the customer table).
+**Staff sign-in** (`/signin`): "Sign in" picks one of the 8 demo agents in `src/staff.js` (no password; the roster must
+match `load-generator/*/demo_users.py`, which CI checks). The menu then shows the agent in `#lm-signed-in-user` with
+`data-user-email`, which the RUM capture rule turns into the session's user identifier
+([RUM setup](../../deploy/dynatrace/rum/README.md#user-identifier)).
+
+Test ids for `browser-traffic`: `customer-search` (search input), `customer-row` (each row of the customer table),
+`nav-signin`, `staff-select`, `staff-signin`, `staff-signout` and `signed-in-user`.
 
 Docker: the build stage is `node:20-bookworm-slim` (webpack 5, no OpenSSL workaround) and the runtime is `nginx:1.27-alpine` with an SPA fallback, `/health` and port 80. The nginx master runs as root (needed for port 80) and the workers run as `nginx`.

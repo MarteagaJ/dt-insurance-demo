@@ -21,7 +21,7 @@ First you need to start the [Customer Self-Service](../customer-self-service-bac
 
 Run the command `npm start` in order to launch the Customer Self-Service frontend. This will start a development server and automatically loads the application's home page (http://localhost:3000/ by default) in a new browser tab. By default, the application starts on port 3000. If this port is already used by a different application, you can change it in the `.env` file.
 
-To discover the location of the backend services, two variables are used (see [.env](.env)). They can be overridden using environment variables. When running in production, the [React Env](https://github.com/andrewmclagan/react-env) be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
+To discover the location of the backend services, these variables are used (see [env.defaults](env.defaults)). They can be overridden using environment variables. When running in production, the [React Env](https://github.com/andrewmclagan/react-env) be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
 
 To stop the application press `Ctrl+C` in the shell that was used to start the application and close the corresponding browser tab. Note that this only stops the Customer Self-Service frontend but not the Customer Self-Service backend or the Policy Management backend.
 
@@ -56,6 +56,9 @@ Failed calls show a friendly error message.
 ### Test ids (used by `browser-traffic`)
 
 `nav-home`, `nav-policies`, `nav-quote`, `nav-claims`, `nav-billing`, `nav-profile`, `login-email`, `login-password`, `login-submit`, `quote-product` (select), `quote-age`, `quote-postal`, `quote-submit`, `quote-result`, `claim-policy` (select), `claim-type` (select), `claim-amount`, `claim-description` (textarea), `claim-submit`, `claim-result`, `billing-invoice-list`, `billing-pay-button`, `billing-result`. The `*-result` containers also show up on errors and carry `data-status="success|error"`. Extra ids: `quote-coverage`, `claim-incident-date`, `claim-list`, `billing-invoice`.
+
+The signed-in customer is shown in `#lm-signed-in-user` (`data-testid="signed-in-user"`, `data-user-email`), which the
+RUM capture rule turns into the session's user identifier ([RUM setup](../../deploy/dynatrace/rum/README.md#user-identifier)).
 
 ### Docker image
 

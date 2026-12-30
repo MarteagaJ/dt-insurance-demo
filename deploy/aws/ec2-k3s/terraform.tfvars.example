@@ -4,10 +4,14 @@ aws_region    = "us-east-1"
 name          = "lakeside-mutual-demo"
 instance_type = "m6i.xlarge"
 
-# Inbound access (SSH, portal, consoles, Locust). Put the corporate full-tunnel VPN gateway hostnames in a
-# git-ignored vpn.auto.tfvars (internal data, never commit it):
+# Inbound access (SSH, portal, consoles, Locust): see "Who can reach the demo" in README.md. Either open it to any IP
+# (the control panel, Locust and the password-less console sign-in are then public):
+#   allow_dynatrace_vpn = false
+#   allowed_cidrs       = ["0.0.0.0/0"]
+# ...or keep the VPN allowlist (allow_dynatrace_vpn defaults to true) and put the corporate full-tunnel VPN gateway
+# hostnames in a git-ignored vpn.auto.tfvars (internal data, never commit it):
 #   dynatrace_vpn_gateways = ["<gateway-1>.example.com", "<gateway-2>.example.com"]
-# Extra sources, e.g. your own IP (curl -s https://checkip.amazonaws.com) as /32:
+# Extra sources instead (keep a single allowed_cidrs line), e.g. your own IP (curl -s https://checkip.amazonaws.com) as /32:
 # allowed_cidrs = ["203.0.113.10/32"]
 
 # SSH (optional; SSM Session Manager always works). Import a local public key:

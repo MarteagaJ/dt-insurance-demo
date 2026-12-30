@@ -22,7 +22,7 @@ First you need to start the Customer Self-Service backend and the Policy Managem
 
 Run the command `npm start` in order to launch the Policy Management frontend. This will start a development server on port 3010. Open http://localhost:3010/ in the browser to load the application's home page. If port 3010 is already used by a different application, you can change it in the file `vue.config.js`.
 
-To discover the location of the backend services, two variables are used (see [.env](.env)). They can be overridden using environment variables. When running in production, [React Env](https://github.com/andrewmclagan/react-env) can be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
+To discover the location of the backend services, these variables are used (see [env.defaults](env.defaults)). They can be overridden using environment variables. When running in production, [React Env](https://github.com/andrewmclagan/react-env) can be used to handle this. See the [Dockerfile](Dockerfile) and [entrypoint.sh](entrypoint.sh) for details.
 
 To stop the application press `Ctrl+C` in the shell that was used to start the application and close the corresponding browser tab. Note that this only stops the Policy Management frontend but not the Customer Self-Service backend or the Policy Management backend.
 
@@ -36,5 +36,11 @@ The app runs behind the [web-gateway](../web-gateway) (port 8002) and uses relat
 | `VUE_APP_CUSTOMER_MANAGEMENT_FRONTEND` | `:8001` | Target of "Open in Customer Management". `:PORT` means "this page's host on PORT"; you can also set a full URL. |
 
 For `npm start`, the dev server proxies `/api` to `DEV_GATEWAY_URL` (default `http://localhost:8000`), see [vue.config.js](vue.config.js).
+
+**Staff sign-in** (`/signin`): "Sign in" picks one of the 5 demo underwriters in `src/staff.js` (no password; the roster
+must match `load-generator/*/demo_users.py`, which CI checks). The menu then shows the underwriter in
+`#lm-signed-in-user` with `data-user-email`, which the RUM capture rule turns into the session's user identifier
+([RUM setup](../../deploy/dynatrace/rum/README.md#user-identifier)). Test ids for `browser-traffic`: `nav-signin`,
+`staff-select`, `staff-signin`, `staff-signout` and `signed-in-user`.
 
 Docker: Vue CLI 4 uses webpack 4, so the `node:20-bookworm-slim` build stage sets `NODE_OPTIONS=--openssl-legacy-provider`. You need the same flag for local builds on Node 17 or later. The runtime is `nginx:1.27-alpine` with an SPA fallback, `/health` and port 80. The nginx master runs as root (needed for port 80) and the workers run as `nginx`.

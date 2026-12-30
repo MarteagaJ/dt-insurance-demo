@@ -15,7 +15,7 @@ Every business event is captured on the Dynatrace side, by one of four methods:
 | Extraction from user events | RUM user events, including captured event properties | OpenPipeline user-events pipeline with a `bizevent` processor |
 
 The services make each business step visible instead: a structured log line with business fields
-(`quote.*`, `claim.*`, `payment.*`, `payout.*`), span attributes on the same request, and DOM elements the RUM event
+(`quote.*`, `claim.*`, `payment.*`, `payout.*`) or, for the Java backends, a fixed log message the pipeline parses, span attributes on the same request, and DOM elements the RUM event
 property capture can read. See [ARCHITECTURE.md §6.5](../docs/ARCHITECTURE.md) for the fields per service.
 
 The configuration is designed and applied with the
@@ -52,7 +52,7 @@ fetch bizevents
 
 Run the [dt-bizobs-configurator](../skills/dt-bizobs-configurator/SKILL.md) skill's apply steps against the files here, in order:
 pipelines (`capture/pipeline-*.json`), routing entries (`capture/routing-entry-*.json`, appended with
-`scripts/op_route_append.py`), Business Flows (`business-flow.json`), dashboards (`dashboard.json`). Each `design.md` holds
+`skills/dt-bizobs-configurator/scripts/op_route_append.py`), Business Flows (`business-flow.json`), dashboards (`dashboard.json`). Each `design.md` holds
 the reasoning, the evidence and the checks.
 
 ## Layout
