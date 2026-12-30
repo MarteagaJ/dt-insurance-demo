@@ -1,0 +1,7 @@
+{
+  "dataType": "bizevents",
+  "description": "[lakeside-mutual] Quote-to-Policy quote-requested events (ID type fix)",
+  "matcher": "event.provider == \"lakeside-mutual.quote-to-policy\" and event.type == \"lakeside-mutual.quote-to-policy.quote-requested\"",
+  "pipelineId": "<objectId of capture/pipeline-bizevents.json>",
+  "position": "appended last"
+}

@@ -119,11 +119,11 @@ request attributes, allow-list `feature_flag.key` under *Settings → Server-sid
 resolution rules from §2 and starts the JVM with `-javaagent`. Don't combine it with OneAgent injection on the same pod.
 
 **Business events:** the three business flows (Quote-to-Policy, Claim-to-Payout, Premium collection) are captured by Dynatrace
-from the services' log lines and spans, through OpenPipeline. The Java services' part of Quote-to-Policy comes from their
-log lines (`Automatic quote: ... rated request N ...`, `The insurance quote for request N has been accepted`, `Policy P issued
-for insurance quote request N ...`). The configuration, Business Flows and dashboards are in
-[business-observability/](../business-observability/README.md). OneAgent HTTP capture rules are a fourth option for steps
-that are only visible in a request body.
+from the services' log lines and spans, through OpenPipeline, plus one OneAgent HTTP capture rule. The Java services'
+part of Quote-to-Policy comes from the capture rule on `POST /insurance-quote-requests` (the new request ID is in the
+response body) and from their log lines (`Automatic quote: ... rated request N ...`, `The insurance quote for request N
+has been accepted`, `Policy P issued for insurance quote request N ...`). The configuration, Business Flows and
+dashboards are in [business-observability/](../business-observability/README.md).
 
 **Release detection:** `DT_RELEASE_VERSION` (from `APP_VERSION`), `DT_RELEASE_PRODUCT=lakeside-mutual` and `DT_RELEASE_STAGE` are set by
 compose and Helm, so *Releases* shows each version, and a version bump shows up as a deployment.

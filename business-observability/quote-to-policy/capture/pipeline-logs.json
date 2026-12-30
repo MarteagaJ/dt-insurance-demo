@@ -9,22 +9,22 @@
       "processors": [
         {
           "type": "dql",
-          "id": "processor_quote-to-policy_parse_requested",
-          "description": "Quote request ID from 'The insurance quote request N has been accepted.'",
-          "enabled": true,
-          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"The insurance quote request\") and matchesPhrase(content, \"has been accepted\")",
-          "dql": {
-            "script": "parse content, \"LD 'The insurance quote request ' LONG:quote.request_id ' has been accepted'\""
-          }
-        },
-        {
-          "type": "dql",
           "id": "processor_quote-to-policy_parse_offered",
           "description": "Quote request, product, premium and quote ID from the automatic quote line",
           "enabled": true,
           "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"quote-rating-service rated request\")",
           "dql": {
-            "script": "parse content, \"LD 'rated request ' LONG:quote.request_id ' (' LD:quote.product ') at ' DOUBLE:quote.monthly_premium ' ' WORD:quote.currency ' per month (quoteId=' LD:quote.id ')'\""
+            "script": "parse content, \"LD 'rated request ' LONG:quote.request_id ' (' LD:quote.product ') at ' DOUBLE:quote.monthly_premium ' ' WORD:quote.currency ' per month (quoteId=' LD:quote.id ')'\" | fieldsAdd quote.premium_source = \"quote-rating-service\""
+          }
+        },
+        {
+          "type": "dql",
+          "id": "processor_quote-to-policy_parse_offered_fallback",
+          "description": "Quote request, premium and currency from the automatic quote line when quote-rating-service failed",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"quote-rating-service failed for request\")",
+          "dql": {
+            "script": "parse content, \"LD 'failed for request ' LONG:quote.request_id ' (' LD '); using the local premium ' DOUBLE:quote.monthly_premium ' ' WORD:quote.currency\" | fieldsAdd quote.premium_source = \"local-fallback\""
           }
         },
         {
@@ -40,9 +40,9 @@
         {
           "type": "dql",
           "id": "processor_quote-to-policy_parse_expired",
-          "description": "Quote request ID from the quote expiry line",
+          "description": "Quote request ID from the quote expiry line (expiry consumer only: upstream also logs this text when a policy is created)",
           "enabled": true,
-          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"insurance quote request\") and matchesPhrase(content, \"has expired\")",
+          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"insurance quote request\") and matchesPhrase(content, \"has expired\") and matchesPhrase(content, \"InsuranceQuoteExpiredMessageConsumer\")",
           "dql": {
             "script": "parse content, \"LD 'insurance quote request ' LONG:quote.request_id ' has expired'\""
           }
@@ -63,42 +63,10 @@
       "processors": [
         {
           "type": "bizevent",
-          "id": "processor_quote-to-policy_quote-requested",
-          "description": "lakeside-mutual.quote-to-policy.quote-requested",
-          "enabled": true,
-          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"The insurance quote request\") and matchesPhrase(content, \"has been accepted\") and isNotNull(quote.request_id)",
-          "bizevent": {
-            "eventProvider": {
-              "type": "constant",
-              "constant": "lakeside-mutual.quote-to-policy"
-            },
-            "eventType": {
-              "type": "constant",
-              "constant": "lakeside-mutual.quote-to-policy.quote-requested"
-            },
-            "fieldExtraction": {
-              "type": "include",
-              "include": [
-                {
-                  "extractionType": "field",
-                  "sourceFieldName": "quote.request_id",
-                  "destinationFieldName": "quoteRequestId"
-                },
-                {
-                  "extractionType": "constant",
-                  "constantFieldName": "processStep",
-                  "constantValue": "quote-requested"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "type": "bizevent",
           "id": "processor_quote-to-policy_quote-offered",
           "description": "lakeside-mutual.quote-to-policy.quote-offered",
           "enabled": true,
-          "matcher": "k8s.container.name == \"policy-management-backend\" and matchesPhrase(content, \"quote-rating-service rated request\") and isNotNull(quote.request_id)",
+          "matcher": "k8s.container.name == \"policy-management-backend\" and isNotNull(quote.premium_source) and isNotNull(quote.request_id)",
           "bizevent": {
             "eventProvider": {
               "type": "constant",
@@ -135,6 +103,11 @@
                   "extractionType": "field",
                   "sourceFieldName": "quote.currency",
                   "destinationFieldName": "currency"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "quote.premium_source",
+                  "destinationFieldName": "premiumSource"
                 },
                 {
                   "extractionType": "constant",
@@ -214,7 +187,7 @@
           "id": "processor_quote-to-policy_quote-expired",
           "description": "lakeside-mutual.quote-to-policy.quote-expired",
           "enabled": true,
-          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"insurance quote request\") and matchesPhrase(content, \"has expired\") and isNotNull(quote.request_id)",
+          "matcher": "k8s.container.name == \"customer-self-service-backend\" and matchesPhrase(content, \"insurance quote request\") and matchesPhrase(content, \"has expired\") and isNotNull(quote.request_id) and matchesPhrase(content, \"InsuranceQuoteExpiredMessageConsumer\")",
           "bizevent": {
             "eventProvider": {
               "type": "constant",

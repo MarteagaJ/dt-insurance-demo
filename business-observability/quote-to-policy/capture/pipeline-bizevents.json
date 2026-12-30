@@ -1,0 +1,50 @@
+{
+  "schemaId": "builtin:openpipeline.bizevents.pipelines",
+  "scope": "environment",
+  "value": {
+    "customId": "pipeline_lakeside_quote_to_policy_bizevent_types",
+    "displayName": "[lakeside-mutual] Quote-to-Policy business event types",
+    "metadataList": [],
+    "processing": {
+      "processors": [
+        {
+          "type": "dql",
+          "id": "processor_quote-to-policy_requested_id_long",
+          "description": "quoteRequestId as long on the HTTP-captured quote-requested events (the capture rule stores JSON numbers as double; the log steps parse it as long)",
+          "enabled": true,
+          "matcher": "event.type == \"lakeside-mutual.quote-to-policy.quote-requested\" and isNotNull(quoteRequestId)",
+          "dql": {
+            "script": "fieldsAdd quoteRequestId = toLong(quoteRequestId)"
+          }
+        }
+      ]
+    },
+    "dataExtraction": {
+      "processors": []
+    },
+    "metricExtraction": {
+      "processors": []
+    },
+    "davis": {
+      "processors": []
+    },
+    "costAllocation": {
+      "processors": []
+    },
+    "productAllocation": {
+      "processors": []
+    },
+    "securityContext": {
+      "processors": []
+    },
+    "smartscapeNodeExtraction": {
+      "processors": []
+    },
+    "smartscapeEdgeExtraction": {
+      "processors": []
+    },
+    "storage": {
+      "processors": []
+    }
+  }
+}

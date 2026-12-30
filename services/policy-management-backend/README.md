@@ -104,6 +104,7 @@ The customer still accepts or rejects the quote in the self-service backend; onc
 (`business-observability/quote-to-policy/capture/pipeline-logs.json` matches the exact text):
 
 * `Automatic quote: quote-rating-service rated request N (product) at P CUR per month (quoteId=Q)`
+* `Automatic quote: quote-rating-service failed for request N (error); using the local premium P CUR` (fallback)
 * `The insurance quote for request N has been accepted` / `... has been rejected`
 * `Policy P issued for insurance quote request N (customer C, premium A CUR per month)`
 

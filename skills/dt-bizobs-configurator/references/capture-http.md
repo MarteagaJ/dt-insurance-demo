@@ -224,6 +224,13 @@ the same key from a JSON body as a string, the values will not correlate even th
 equal. Choose one type for the correlation field, and parse or cast every step to it.
 `verification.md` Step 3 catches a mismatch.
 
+**A JSON number from a body arrives as a `double`.** A rule reading `"id": 60227` from a response body stores
+`quoteRequestId` as `60227.0` (double), while log steps that parse the same ID with `LONG:` store a long; the flow and
+any `by:{<key>}` grouping then treat them as different keys. Check `type(<key>)` per event type on the first events.
+To fix it without touching the other steps, cast it in a **bizevents** pipeline (`builtin:openpipeline.bizevents.pipelines`,
+a `processing` `dql` processor `fieldsAdd <key> = toLong(<key>)` matched on the step's `event.type`), routed with
+`scripts/op_route_append.py --data-type bizevents` and a matcher on the session's own provider and event type.
+
 ## Rule order: the first matching rule wins
 
 Capture rules in a scope form an **ordered** list, and in practice OneAgent emits an event only for

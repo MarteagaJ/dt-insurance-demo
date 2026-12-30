@@ -1,0 +1,77 @@
+{
+  "schemaId": "builtin:bizevents.http.incoming",
+  "scope": "<SCOPE>",
+  "value": {
+    "enabled": true,
+    "ruleName": "[lakeside-mutual] Quote-to-Policy - quote requested",
+    "triggers": [
+      {
+        "source": {
+          "dataSource": "request.path"
+        },
+        "type": "EQUALS",
+        "value": "/insurance-quote-requests",
+        "caseSensitive": true
+      },
+      {
+        "source": {
+          "dataSource": "request.method"
+        },
+        "type": "EQUALS",
+        "value": "POST",
+        "caseSensitive": true
+      },
+      {
+        "source": {
+          "dataSource": "response.statusCode"
+        },
+        "type": "EQUALS",
+        "value": "200",
+        "caseSensitive": false
+      }
+    ],
+    "event": {
+      "provider": {
+        "sourceType": "constant.string",
+        "source": "lakeside-mutual.quote-to-policy"
+      },
+      "type": {
+        "sourceType": "constant.string",
+        "source": "lakeside-mutual.quote-to-policy.quote-requested"
+      },
+      "category": {
+        "sourceType": "request.path"
+      },
+      "data": [
+        {
+          "name": "quoteRequestId",
+          "source": {
+            "sourceType": "response.body",
+            "path": "id"
+          }
+        },
+        {
+          "name": "customerId",
+          "source": {
+            "sourceType": "response.body",
+            "path": "customerInfo.customerId"
+          }
+        },
+        {
+          "name": "insuranceType",
+          "source": {
+            "sourceType": "response.body",
+            "path": "insuranceOptions.insuranceType"
+          }
+        },
+        {
+          "name": "processStep",
+          "source": {
+            "sourceType": "constant.string",
+            "source": "quote-requested"
+          }
+        }
+      ]
+    }
+  }
+}

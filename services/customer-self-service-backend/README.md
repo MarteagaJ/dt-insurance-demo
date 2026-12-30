@@ -95,12 +95,14 @@ request in a static list (capped at about 1.5 GB), which ends in GC thrashing or
 container restarts). Switching the flag off releases the memory. The JMS health indicator is disabled, so a missing broker does
 not mark this service as DOWN.
 
-**Business-event log lines**: the Quote-to-Policy flow in Dynatrace parses these INFO messages, so keep their wording
+**Business events**: the Quote-to-Policy flow in Dynatrace captures the quote request with a OneAgent HTTP capture rule
+on `POST /insurance-quote-requests` (it reads `id`, `customerInfo.customerId` and `insuranceOptions.insuranceType` from
+the response), and parses this INFO message, so keep its wording
 (`business-observability/quote-to-policy/capture/pipeline-logs.json` matches the exact text):
 
-* `The insurance quote request N has been accepted.` (logged when policy-management's quote response arrives)
-* `The insurance quote for insurance quote request N has expired.` (logged by the expiry consumer, and also, inherited
-  from upstream, when a policy is created)
+* `The insurance quote for insurance quote request N has expired.` from `InsuranceQuoteExpiredMessageConsumer`. Inherited
+  from upstream, `PolicyCreatedMessageConsumer` logs the same text when a policy is created; the pipeline ignores that
+  one by its logger name.
 
 
 Common to all Spring Boot services (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)):

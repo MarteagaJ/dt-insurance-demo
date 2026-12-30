@@ -31,38 +31,47 @@ where they are lost (rejected or expired).
 
 | # | Step | Terminal | Mechanism | event.type | Correlation source | Captured fields |
 |---|------|----------|-----------|------------|--------------------|-----------------|
-| 1 | Quote requested | no | logs `customer-self-service-backend`: "The insurance quote request N has been accepted." | `lakeside-mutual.quote-to-policy.quote-requested` | request ID parsed from the message | quoteRequestId |
-| 2 | Quote offered (automated underwriting and rating) | no | logs `policy-management-backend`: "Automatic quote: quote-rating-service rated request N (product) at P CUR per month (quoteId=Q-...)" | `lakeside-mutual.quote-to-policy.quote-offered` | parsed | quoteRequestId, quoteId, product, monthlyPremium, currency |
+| 1 | Quote requested | no | OneAgent HTTP capture rule ([capture/http-quote-requested.json](capture/http-quote-requested.json)) on `customer-self-service-backend` `POST /insurance-quote-requests`, status 200 | `lakeside-mutual.quote-to-policy.quote-requested` | response body `id` | quoteRequestId, customerId, insuranceType |
+| 2 | Quote offered (automated underwriting and rating) | no | logs `policy-management-backend`: "Automatic quote: quote-rating-service rated request N (product) at P CUR per month (quoteId=Q-...)", or the fallback "Automatic quote: quote-rating-service failed for request N (error); using the local premium P CUR" | `lakeside-mutual.quote-to-policy.quote-offered` | parsed | quoteRequestId, quoteId and product (rated only), monthlyPremium, currency, premiumSource (`quote-rating-service` or `local-fallback`) |
 | 3 | Quote accepted | no | logs `policy-management-backend`: "The insurance quote for request N has been accepted" | `lakeside-mutual.quote-to-policy.quote-accepted` | parsed | quoteRequestId |
 | 3e | Quote rejected by customer (isError) | yes | logs `policy-management-backend`: "The insurance quote for request N has been rejected" | `lakeside-mutual.quote-to-policy.quote-rejected` | parsed | quoteRequestId |
-| 3x | Quote expired (isError) | yes | logs `customer-self-service-backend`: "The insurance quote for insurance quote request N has expired." | `lakeside-mutual.quote-to-policy.quote-expired` | parsed | quoteRequestId |
+| 3x | Quote expired (isError) | yes | logs `customer-self-service-backend`: "The insurance quote for insurance quote request N has expired.", from `InsuranceQuoteExpiredMessageConsumer` only (matched on the logger name) | `lakeside-mutual.quote-to-policy.quote-expired` | parsed | quoteRequestId |
 | 4 | Policy issued | yes | logs `policy-management-backend`: "Policy P issued for insurance quote request N (customer C, premium A CUR per month)" (**new log line**, see below) | `lakeside-mutual.quote-to-policy.policy-issued` | parsed | quoteRequestId, policyId, customerId, monthlyPremium, currency |
 
 Step 4 had no evidence at design time: the policy was created in `CustomerDecisionMessageConsumer` without a log line
 that ties the policy ID to the quote request. Commit 710b618 added one `logger.info` line there (no business event is
 sent from code).
 
-### Known issues (found 2026-12-29, after deployment)
+### Fixed 2026-12-30 (found after the first deployment)
 
-- **Step 1 fires after step 2.** "The insurance quote request N has been accepted." is logged when policy-management's
-  quote *response* reaches customer-self-service-backend, not when the customer submits the request. In live data
-  `quote-requested` never preceded `quote-offered` (0 of 146 request IDs in one hour), and requests that are never
-  answered have no step 1. Neither backend logs the request ID on arrival, so a true "requested" step needs a new log
-  line (or a capture rule on `POST /insurance-quote-requests`).
-- **Issued policies also count as expired.** Upstream `PolicyCreatedMessageConsumer` logs "The insurance quote for
-  insurance quote request N has expired." when a policy is created, so the step 3x matcher also fires for issued
-  policies (23 of 24 issued requests in a two-hour sample). The matcher needs to exclude that logger, or the message
-  needs correcting.
-- **Fallback premiums have no step 2.** When quote-rating-service fails, the backend logs "Automatic quote:
-  quote-rating-service failed for request N ... using the local premium ..." instead, which the step 2 matcher does not
-  catch.
+- **Step 1 fired after step 2.** It was captured from "The insurance quote request N has been accepted.", which
+  customer-self-service-backend logs when policy-management's quote *response* arrives (0 of 146 request IDs had step 1
+  before step 2). Neither backend logs the request ID when a request arrives, so step 1 is now an HTTP capture rule on
+  the create call, which reads the new ID from the response body. Scope: the demo's OneAgent host group (one
+  deployment serves the endpoint), recorded in the git-ignored `applied.ids.json`. Shadowing check: none of the 65
+  environment-scoped rules matches the path; the host group had no rules. The rule stores the JSON number as a
+  double, while the log steps parse the ID as a long, so a small bizevents pipeline
+  ([capture/pipeline-bizevents.json](capture/pipeline-bizevents.json)) casts it with `toLong()`, reached by a bizevents
+  route appended after the three existing ones ([capture/routing-entry-bizevents.json](capture/routing-entry-bizevents.json)).
+  Checked live: every request ID's step 1 now precedes step 2 (60 of 60, median 2.2 s apart), and the ID is a long.
+  The roughly 20 step 1 events from the first five minutes, before the cast, stay doubles.
+- **Issued policies also counted as expired.** Upstream `PolicyCreatedMessageConsumer` logs the same "... has expired."
+  text when a policy is created. In 24 hours all 2,408 such lines came from that consumer, none from
+  `InsuranceQuoteExpiredMessageConsumer` (quotes expire after 30 days, so real expiries are rare in a young demo). The
+  step 3x matchers now also require `matchesPhrase(content, "InsuranceQuoteExpiredMessageConsumer")`, which matches
+  the logger name in JSON and plain-text logs. The misleading upstream log text is left unchanged.
+- **Fallback premiums had no step 2.** The fallback line is now parsed too, and `premiumSource` tells the two apart.
+  It did not occur in the 24 hours checked.
 
 ## Review gates
 
 - Sensitive fields: none. `customerId` is a pseudonymous ID; no names, emails or addresses are captured.
-- Estimated volume: about 215 quote requests per hour, so about 800 business events per hour across all steps.
+- Estimated volume: about 215 quote requests per hour at design time (about 400 per hour at the 2026-12-30 peak),
+  so roughly four business events per quote request across all steps.
 - Steps that cannot correlate: none (step 4's log line is deployed).
 - Routing shadowing check: none of the 8 existing logs routes matches these OneAgent lines (they reach `logs:default`).
+- Capture-rule shadowing check (step 1): no enabled rule in the environment or host-group scope matches
+  `POST /insurance-quote-requests`.
 
 ## Applied (2026-12-29)
 
@@ -70,3 +79,7 @@ sent from code).
 - [x] Phase 5 capture config (logs pipeline + appended logs route)
 - [x] Phase 7 Business Flow
 - [x] Phase 8 dashboard
+- [x] 2026-12-30 fixes: step 1 HTTP capture rule created, logs pipeline updated (old step 1 removed, expiry matcher
+  narrowed, fallback added); both read back identical to the files. Bizevents cast pipeline created and its route
+  appended (position 4 of 4). All 11 dashboard tile queries still run. Events from before the fix (false expiries,
+  late step 1) stay in the data and age out of the dashboards' timeframe.

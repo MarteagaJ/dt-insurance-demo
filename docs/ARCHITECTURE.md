@@ -246,8 +246,9 @@ of four capture methods:
 So the code's job is to make business steps **visible**: log each step as one structured line with its business fields,
 and put business attributes on the span too. Log fields: `quote.*` and `customer.id` in quote-rating-service, `claim.*`,
 `policy.id` and `customer.id` in claims-service, `payment.*` / `payout.*` / `invoice.id` / `customer.id` in billing-service. The Java backends keep their plain-text
-log lines; Quote-to-Policy reads the quote request, automatic quote, customer decision, expiry and `Policy … issued`
-lines from customer-self-service-backend and policy-management-backend.
+log lines; Quote-to-Policy reads the automatic quote, customer decision, expiry and `Policy … issued` lines from
+customer-self-service-backend and policy-management-backend, and captures the quote request itself with a OneAgent
+HTTP capture rule on `POST /insurance-quote-requests` (the new ID is in the response body).
 Span attributes: `quote.*` in quote-rating-service, `claim.*` in claims-service, `billing.*` in billing-service. The capture configuration for the business flows lives
 in [business-observability/](../business-observability/README.md).
 
