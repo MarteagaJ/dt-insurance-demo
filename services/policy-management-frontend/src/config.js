@@ -18,8 +18,11 @@ export const policyManagementBackend = (
 ).replace(/\/+$/, '')
 
 // URL of the call-center console (customer-management-frontend). ":8001"
-// (the default) means "this page's host on port 8001" (the web-gateway port).
+// (the default) means the web-gateway's agent port, or agents.<domain> when
+// this page is on a host-routed name such as underwriting.<domain> (see
+// resolveFrontendUrl). Set a full URL when the frontends use other hostnames.
 export const customerManagementFrontend = resolveFrontendUrl(
   env('CUSTOMER_MANAGEMENT_FRONTEND'),
-  '8001'
+  '8001',
+  'agents'
 )

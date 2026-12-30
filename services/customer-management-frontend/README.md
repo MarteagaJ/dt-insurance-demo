@@ -34,7 +34,7 @@ The app runs behind the [web-gateway](../web-gateway) (port 8001) and uses relat
 |---|---|---|
 | `REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND` | `/api/self-service` | Customer self-service backend (login, create customer) |
 | `REACT_APP_CUSTOMER_MANAGEMENT_BACKEND` | `/api/customer-management` | Customer management API plus notifications and chat over SockJS/STOMP at `<base>/ws` (made absolute in `src/urls.js`; the gateway upgrades the WebSocket) |
-| `REACT_APP_POLICY_MANAGEMENT_FRONTEND` | `:8002` | Link to the underwriter console. `:PORT` means "this page's host on PORT" (the gateway layout). Set a full URL when the consoles use different hostnames. |
+| `REACT_APP_POLICY_MANAGEMENT_FRONTEND` | `:8002` | Link to the underwriter console. `:PORT` means the gateway layout: on a host-routed name without a port (`agents.<domain>`) the link goes to `underwriting.<domain>` on the same port, otherwise to this page's host on PORT. Set a full URL when the consoles use other hostnames. |
 
 For `npm start`, the CRA dev server proxies `/api` to a gateway at `http://localhost:8000`. Absolute URLs (for example `http://localhost:8100`) also work.
 

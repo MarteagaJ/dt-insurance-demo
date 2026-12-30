@@ -396,7 +396,8 @@ spec:
 
 {{/*
 Cross-console links (customer-management-frontend <-> policy-management-frontend).
-":<port>" means "same host, this port" (resolved in the browser); otherwise an absolute or
+":<port>" means "same host, this port", or the sibling host-routed name (agents. / underwriting.) when the
+page is on one without a port (resolved in the browser, src/urls.js); otherwise an absolute or
 protocol-relative URL. Override with gateway.links.agents / gateway.links.underwriters.
 */}}
 {{- define "lakeside.link" -}}

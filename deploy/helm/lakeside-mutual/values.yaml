@@ -283,7 +283,8 @@ gateway:
     loadBalancerSourceRanges: []   # restrict who can reach the LB, e.g. ["203.0.113.0/24"]
     loadBalancerClass: ""
     externalTrafficPolicy: ""
-  # Cross-console links. Empty = derived from service.ports (":8082") or ingress hosts.
+  # Cross-console links. Empty = derived from service.ports (":8082") or ingress hosts. With ":PORT", a page on a
+  # host-routed name (agents.<domain>, underwriting.<domain>, no port) links to the sibling name instead.
   links:
     agents: ""
     underwriters: ""

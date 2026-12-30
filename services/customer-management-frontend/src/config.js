@@ -11,10 +11,12 @@ export const customerManagementBackend =
   env("CUSTOMER_MANAGEMENT_BACKEND") || ""
 
 // URL of the underwriter console (policy-management-frontend). A value like
-// ":8002" (the default) means "this page's host on port 8002", which matches
-// the web-gateway; set a full URL (e.g. https://underwriters.example.com)
-// when the frontends are exposed under different hostnames.
+// ":8002" (the default) means the web-gateway's underwriter port, or
+// underwriting.<domain> when this page is on a host-routed name such as
+// agents.<domain> (see resolveFrontendUrl). Set a full URL (e.g.
+// https://underwriters.example.com) when the frontends use other hostnames.
 export const policyManagementFrontend = resolveFrontendUrl(
   env("POLICY_MANAGEMENT_FRONTEND"),
-  "8002"
+  "8002",
+  "underwriting"
 )

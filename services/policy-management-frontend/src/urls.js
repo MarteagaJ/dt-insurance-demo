@@ -44,18 +44,36 @@ export function rebaseLink(href, base) {
   return `${baseUrl.origin}${path}${link.search}${link.hash}`
 }
 
+// First host-name labels the web-gateway routes on its portal port (80 on
+// Kubernetes, 8000 in compose): agents.<domain>, underwriting.<domain>, ...
+const GATEWAY_HOST_LABELS = ["portal", "agents", "underwriting", "control", "locust"]
+
 /**
  * Resolves the URL of another frontend. A value starting with ":" (for
- * example ":8002") means "same host as this page, on that port", which is
- * how the web-gateway exposes the three frontends. Anything else is used as
- * is (without a trailing slash).
+ * example ":8002") means "the gateway's port for that frontend", which is
+ * how the web-gateway exposes the three frontends:
+ *
+ * - On a host-routed name with no explicit port (for example
+ *   http://agents.<domain>/), the other console is the sibling name on the
+ *   same port (http://underwriting.<domain>/), because networks that only
+ *   allow port 80 reset the console ports.
+ * - Otherwise it is this page's host on that port (http://<host>:8002).
+ *
+ * Anything else (a full URL, or "//host") is used as is, without a trailing
+ * slash. hostLabel is the target frontend's host-routing label.
  */
-export function resolveFrontendUrl(value, fallbackPort) {
+export function resolveFrontendUrl(value, fallbackPort, hostLabel) {
   const v = (value || "").trim() || `:${fallbackPort}`
   if (v.startsWith(":")) {
     const loc = typeof window !== "undefined" ? window.location : null
     const protocol = loc ? loc.protocol : "http:"
     const hostname = loc ? loc.hostname : "localhost"
+    const port = loc ? loc.port : ""
+    const dot = hostname.indexOf(".")
+    const label = dot > 0 ? hostname.slice(0, dot).toLowerCase() : ""
+    if (hostLabel && !port && GATEWAY_HOST_LABELS.includes(label)) {
+      return `${protocol}//${hostLabel}${hostname.slice(dot)}`
+    }
     return `${protocol}//${hostname}${v}`
   }
   return v.replace(/\/+$/, "")

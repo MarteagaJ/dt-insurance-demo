@@ -33,7 +33,7 @@ The app runs behind the [web-gateway](../web-gateway) (port 8002) and uses relat
 | Variable | Default | Purpose |
 |---|---|---|
 | `VUE_APP_POLICY_MANAGEMENT_BACKEND` | `/api/policy` | Policy management backend. Pagination links from the backend are rebased onto this base (`src/urls.js`). |
-| `VUE_APP_CUSTOMER_MANAGEMENT_FRONTEND` | `:8001` | Target of "Open in Customer Management". `:PORT` means "this page's host on PORT"; you can also set a full URL. |
+| `VUE_APP_CUSTOMER_MANAGEMENT_FRONTEND` | `:8001` | Target of "Open in Customer Management". `:PORT` means the gateway layout: on a host-routed name without a port (`underwriting.<domain>`) the link goes to `agents.<domain>` on the same port, otherwise to this page's host on PORT. You can also set a full URL. |
 
 For `npm start`, the dev server proxies `/api` to `DEV_GATEWAY_URL` (default `http://localhost:8000`), see [vue.config.js](vue.config.js).
 
