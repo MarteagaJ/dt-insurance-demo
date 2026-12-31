@@ -7,7 +7,7 @@
     "tiles": {
       "0": {
         "type": "markdown",
-        "content": "# Premium collection\nPremium invoices issued when policies are created, due 15 minutes later (the demo's stand-in for 30 days). Autopay invoices are charged in collection runs every 5 minutes from the due date; customers pay the others themselves. Unpaid invoices get a reminder at the due date and the cover is suspended 15 minutes later.\n\n**One instance =** one `invoiceId` &nbsp;|&nbsp; **Target completion:** 80% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.premium-collection`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
+        "content": "# Premium collection\nPremium invoices issued when policies are created, due 15 minutes later (the demo's stand-in for 30 days). Autopay invoices are charged in collection runs every 5 minutes from the due date; customers pay the others themselves. Unpaid invoices get a reminder at the due date and the cover is suspended 15 minutes later.\n\n**One instance =** one `invoiceId` &nbsp;|&nbsp; **Target completion:** 80% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.premium-collection`, captured by Dynatrace from the services' log lines (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
       },
       "1": {
         "type": "data",

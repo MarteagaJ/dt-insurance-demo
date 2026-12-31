@@ -7,7 +7,7 @@
     "tiles": {
       "0": {
         "type": "markdown",
-        "content": "# Lakeside Mutual - Business overview\nThe three core insurance processes in one view: **premium bound** by new policies (Quote-to-Policy), **claims paid** (Claim-to-Payout) and **premium collected** (Premium collection). Each figure comes from business events Dynatrace captures from the services' logs and spans; no business event is sent by the application. Drill into each flow on its own dashboard or in the Business Flow app."
+        "content": "# Lakeside Mutual - Business overview\nThe three core insurance processes in one view: **premium bound** by new policies (Quote-to-Policy), **claims paid** (Claim-to-Payout) and **premium collected** (Premium collection). Each figure comes from business events Dynatrace captures from the services' log lines and one OneAgent HTTP capture rule; no business event is sent by the application. Drill into each flow on its own dashboard or in the Business Flow app."
       },
       "1": {
         "type": "data",

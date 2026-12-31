@@ -68,7 +68,7 @@ for a laptop, Kubernetes, and AWS (EKS or a single EC2 instance).
 5. **Call center and underwriting**: agents search customers and interaction logs, and underwriters browse policies.
 
 Flows 2-4 are modelled in Dynatrace as the Quote-to-Policy, Claim-to-Payout and Premium collection business flows, with
-business events captured on the Dynatrace side from the services' logs, spans and one OneAgent HTTP capture rule (the
+business events captured on the Dynatrace side from the services' log lines and one OneAgent HTTP capture rule (the
 code sends none). The capture
 configuration, Business Flows and dashboards are in [business-observability/](business-observability/README.md).
 

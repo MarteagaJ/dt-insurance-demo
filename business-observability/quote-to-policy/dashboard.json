@@ -7,7 +7,7 @@
     "tiles": {
       "0": {
         "type": "markdown",
-        "content": "# Quote-to-Policy\nCustomer quote requests from the Customer Self-Service portal, automated underwriting and rating, the customer's decision, and the issued policy. Customers decide minutes after the offer (about 8 minutes median) or walk away, and quotes expire after 60 minutes (the demo's stand-in for 30 days).\n\n**One instance =** one `quoteRequestId` &nbsp;|&nbsp; **Target completion:** 70% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.quote-to-policy`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
+        "content": "# Quote-to-Policy\nCustomer quote requests from the Customer Self-Service portal, automated underwriting and rating, the customer's decision, and the issued policy. Customers decide minutes after the offer (about 8 minutes median) or walk away, and quotes expire after 60 minutes (the demo's stand-in for 30 days).\n\n**One instance =** one `quoteRequestId` &nbsp;|&nbsp; **Target completion:** 70% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.quote-to-policy`, captured by Dynatrace from the services' log lines and one OneAgent HTTP capture rule (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
       },
       "1": {
         "type": "data",

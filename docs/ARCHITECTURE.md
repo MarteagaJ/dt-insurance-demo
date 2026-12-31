@@ -90,6 +90,10 @@ so they work behind any hostname without rebuilding.
 | `FLAG_SERVICE_URL` | `http://feature-flag-service:8200` | every backend |
 | `FLAG_POLL_INTERVAL_SECONDS` | `5` | every backend |
 | `AUTO_QUOTE_RESPONSE` | `true` | policy-management-backend: answer quote requests automatically using quote-rating-service |
+| `QUOTE_VALIDITY_MINUTES` | `60` | policy-management-backend: how long an automatic quote stays valid (stands for 30 days) |
+| `FRAUD_APPROVAL_THRESHOLD` | `0.7` | claims-service: fraud score below which a claim can be auto-approved |
+| `PAYMENT_RUN_INTERVAL_SECONDS` | `900` | claims-service: claim payment run on the clock (Compose: `CLAIMS_PAYMENT_RUN_INTERVAL_SECONDS` in `.env`) |
+| `INVOICE_DUE_SECONDS` / `AUTOPAY_SHARE` / `COLLECTION_RUN_INTERVAL_SECONDS` / `GRACE_PERIOD_SECONDS` | `900` / `0.6` / `300` / `900` | billing-service: invoice due date, share on autopay, autopay collection run, grace period before the cover is suspended |
 | `SPRING_PROFILES_ACTIVE` | `postgres` in compose/k8s, unset (H2) locally | Java backends |
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` | `postgres` / `5432` / `lakeside` / `lakeside` | Java backends, claims, billing |
 | `DB_NAME` | per service: `customercore`, `customermanagement`, `customerselfservice`, `policymanagement`, `claims`, `billing` | each DB-backed service |
@@ -100,6 +104,10 @@ so they work behind any hostname without rebuilding.
 | `LAKESIDE_QUOTEREQUESTS_LISTLIMIT` | `200` | customer-self-service-backend and policy-management-backend: quote-request lists return the newest N (`?limit=0` returns all) |
 | `LAKESIDE_POLICIES_LISTLIMIT` | `200` | policy-management-backend: `GET /customers/{id}/policies` returns the newest N (`?limit=0` returns all) |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError` | Java services: JVM options (heap at 60% of the container limit) |
+
+The Helm chart sets `FRAUD_APPROVAL_THRESHOLD` from `app.fraudApprovalThreshold`; it leaves the other timing settings above at
+the code defaults. To change one on Kubernetes, set it in the service's `extraEnv` (for example
+`billingService.extraEnv.INVOICE_DUE_SECONDS: "1800"`), which is merged over the chart's environment.
 
 Every service exposes a health endpoint: Spring services use `/actuator/health`, new services use `GET /health` (returns 200 `{"status":"ok"}`).
 
@@ -254,12 +262,13 @@ of four capture methods:
 
 So the code's job is to make business steps **visible**: log each step as one structured line with its business fields,
 and put business attributes on the span too. Log fields: `quote.*` and `customer.id` in quote-rating-service, `claim.*`,
-`policy.id` and `customer.id` in claims-service, `payment.*` / `payout.*` / `invoice.id` / `customer.id` in billing-service. The Java backends keep their plain-text
+`policy.id` and `customer.id` in claims-service, `payment.*` / `payout.*` / `invoice.*` / `collection.attempt` / `customer.id` in billing-service. The Java backends keep their plain-text
 log lines; Quote-to-Policy reads the automatic quote, customer decision, expiry and `Policy … issued` lines from
 customer-self-service-backend and policy-management-backend, and captures the quote request itself with a OneAgent
 HTTP capture rule on `POST /insurance-quote-requests` (the new ID is in the response body).
-Span attributes: `quote.*` in quote-rating-service, `claim.*` in claims-service, `billing.*` in billing-service. The capture configuration for the business flows lives
-in [business-observability/](../business-observability/README.md).
+Span attributes: `quote.*` in quote-rating-service, `claim.*` in claims-service, `billing.*` in billing-service. The three business flows use only log extraction and that one
+HTTP capture rule (no span or user-event extraction); each log step also copies the trace and topology fields, so a step
+opens its trace. The capture configuration lives in [business-observability/](../business-observability/README.md).
 
 ### 6.6 Token types (every service and the Java entrypoint implement the same rule)
 

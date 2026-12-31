@@ -117,7 +117,7 @@ Code lives in `internal/telemetry` (duplicated in payment-gateway-mock, so each 
   | `payout failed at the payment gateway` | `payout.id`, `claim.id`, `payout.status`, `error` |
 
   The service sends no business events: Dynatrace captures them
-  from these logs and spans ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
+  from these log lines ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
 
 ### OneAgent and OpenTelemetry
 

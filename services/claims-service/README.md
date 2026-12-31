@@ -93,7 +93,7 @@ If the policy or fraud service is down, the claim is stored with status `pending
   spans carry the subset listed above): `claim … received` (on arrival), `claim … decided: approved|rejected` (by the
   request or the adjuster: status, reason, fraud score, `claim.decided_by`, the payout date), `claim … referred to an
   adjuster` (`claim.review_kind`, `claim.review_due_at`), `claim … paid` and, after the last failed attempt,
-  `claim … payout failed N times, left pending` (`claim.payout_error`). The service sends no business events: Dynatrace captures them from these logs and spans
+  `claim … payout failed N times, left pending` (`claim.payout_error`). The service sends no business events: Dynatrace captures them from these log lines
   ([ARCHITECTURE §6.5](../../docs/ARCHITECTURE.md#65-business-events)).
 
 ## Problem patterns

@@ -7,7 +7,7 @@
     "tiles": {
       "0": {
         "type": "markdown",
-        "content": "# Claim-to-Payout\nClaims submitted by customers, the automated fraud assessment and decision, adjuster review for claims above 5,000 CHF or with a suspicious fraud score (20 to 90 minutes), and the payout in the next payment run (every 15 minutes).\n\n**One instance =** one `claimId` &nbsp;|&nbsp; **Target completion:** 90% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.claim-to-payout`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low. \"Stuck\" means waiting longer than expected at a step: 5 minutes for a decision, 100 minutes for an adjuster review, 20 minutes for a payout."
+        "content": "# Claim-to-Payout\nClaims submitted by customers, the automated fraud assessment and decision, adjuster review for claims above 5,000 CHF or with a suspicious fraud score (20 to 90 minutes), and the payout in the next payment run (every 15 minutes).\n\n**One instance =** one `claimId` &nbsp;|&nbsp; **Target completion:** 90% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.claim-to-payout`, captured by Dynatrace from the services' log lines (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low. \"Stuck\" means waiting longer than expected at a step: 5 minutes for a decision, 100 minutes for an adjuster review, 20 minutes for a payout."
       },
       "1": {
         "type": "data",

@@ -34,8 +34,9 @@ premium collected side by side, with quote conversion, claims approval and gatew
 
 Event providers are `lakeside-mutual.<flow>` and event types `lakeside-mutual.<flow>.<step>`. The Business Flows are named
 `[lakeside-mutual] <Flow>`. Each flow has its own OpenPipeline pipeline per data type (`[lakeside-mutual] <Flow> business
-events`) and a routing entry appended at the end of the logs (and, for claims, spans) routing table that claims only the step
-log lines (spans), so other records keep their routes.
+events`) and a routing entry appended at the end of the logs routing table that claims only the step
+log lines, so other records keep their routes. (Claim-to-Payout also had a spans pipeline until 2026-12-31; it was deleted
+because the log steps carry the same fields and the trace.)
 
 None of the flows uses RUM user events yet: every step is a backend action, and the Locust load generator calls the APIs without
 a browser, so a browser step would undercount. The skill supports user-event steps when a flow needs one.

@@ -57,7 +57,8 @@ sent from code).
   The roughly 20 step 1 events from the first five minutes, before the cast, stay doubles.
 - **Issued policies also counted as expired.** Upstream `PolicyCreatedMessageConsumer` logs the same "... has expired."
   text when a policy is created. In 24 hours all 2,408 such lines came from that consumer, none from
-  `InsuranceQuoteExpiredMessageConsumer` (quotes expire after 30 days, so real expiries are rare in a young demo). The
+  `InsuranceQuoteExpiredMessageConsumer` (quotes then expired after 30 days, so real expiries were rare in a young demo; since 2026-12-31 they expire after
+60 minutes). The
   step 3x matchers now also require `matchesPhrase(content, "InsuranceQuoteExpiredMessageConsumer")`, which matches
   the logger name in JSON and plain-text logs. The misleading upstream log text is left unchanged.
 - **Fallback premiums had no step 2.** The fallback line is now parsed too, and `premiumSource` tells the two apart.
