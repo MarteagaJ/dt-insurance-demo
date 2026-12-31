@@ -26,9 +26,10 @@ out.
   minutes, the limit for Business Flow KPI anomaly alerts. Before 2026-12-31 the whole claim ran in one request (about
   0.2 s).
 - Priority: high
-- Default-pipeline side effect: the matched claims-service and billing-service log lines and one span per claim go to the
-  new pipelines instead of the default pipelines. They are still stored in the default buckets. The spans pipeline's
-  processor is disabled since 2026-12-31, so its route only keeps the `claims.process` spans out of the default pipeline.
+- Default-pipeline side effect: the matched claims-service and billing-service log lines go to the new logs pipeline
+  instead of the default pipeline. They are still stored in the default buckets. (Until 2026-12-31 one span per claim,
+  `claims.process`, also went to a Claim-to-Payout spans pipeline; that pipeline and its route are deleted, and the spans
+  go through the default pipeline again.)
 - Owned pipelines extended: none
 
 ## Steps
@@ -58,7 +59,7 @@ recorded before the decision and before the submission, for two reasons:
 - claims-service called billing-service for the payout before it wrote the "decided" line.
 
 Step 1 now comes from the "received" line, the decision line is written before any payout, and the payout runs later in
-a payment run. The span processor is disabled, not deleted. Billing still logs every failed gateway attempt; the
+a payment run. The spans pipeline and its route were deleted the same day (backups in `backup/`, git-ignored). Billing still logs every failed gateway attempt; the
 payout-failed step now comes from claims-service after the last retry, so a payout that succeeds on retry isn't counted
 as a failure. Events captured before the fix keep their old timestamps, so views that include them still show them.
 
@@ -73,7 +74,8 @@ as a failure. Events captured before the fix keep their old timestamps, so views
 
 ## Applied (2026-12-29)
 
-- [x] Phase 5 capture config (spans pipeline + route, logs pipeline + route)
+- [x] Phase 5 capture config (spans pipeline + route, logs pipeline + route; the spans pipeline and route were deleted on
+  2026-12-31)
 - [x] Phase 7 Business Flow
 - [x] Phase 8 dashboard
 - [ ] 2026-12-31: realistic lifecycle and step order (claims-service adjuster review and payment runs; step 1 from the
