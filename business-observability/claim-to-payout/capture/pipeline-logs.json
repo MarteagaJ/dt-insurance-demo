@@ -75,6 +75,91 @@
                   "destinationFieldName": "customerId"
                 },
                 {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
                   "extractionType": "constant",
                   "constantFieldName": "processStep",
                   "constantValue": "claim-submitted"
@@ -140,6 +225,91 @@
                   "extractionType": "field",
                   "sourceFieldName": "claim.processing_ms",
                   "destinationFieldName": "processingMs"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
                 },
                 {
                   "extractionType": "constant",
@@ -209,6 +379,91 @@
                   "destinationFieldName": "processingMs"
                 },
                 {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
                   "extractionType": "constant",
                   "constantFieldName": "processStep",
                   "constantValue": "claim-referred"
@@ -276,6 +531,91 @@
                   "destinationFieldName": "processingMs"
                 },
                 {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
                   "extractionType": "constant",
                   "constantFieldName": "processStep",
                   "constantValue": "claim-rejected"
@@ -326,6 +666,91 @@
                   "extractionType": "field",
                   "sourceFieldName": "customer.id",
                   "destinationFieldName": "customerId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
                 },
                 {
                   "extractionType": "constant",
@@ -388,6 +813,91 @@
                   "extractionType": "field",
                   "sourceFieldName": "claim.payout_attempts",
                   "destinationFieldName": "payoutAttempts"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
                 },
                 {
                   "extractionType": "constant",

@@ -109,6 +109,17 @@ onto the one flow-wide correlation field name.
 An optional `strategy` (`equals` / `startsWith`) controls how `sourceFieldName` is matched. Leave
 it unset for exact matching.
 
+**Also include the topology fields**, same name in and out. A Business Flow set as a Smartscape entity links to
+hosts and processes through its events' topology context; `include` drops it, so an entity flow built only from
+log- or span-extracted events gets no edges (observed 2026-12-31: the `BIZ_FLOW` entity existed with no edges, while
+events from a OneAgent HTTP capture rule carry the context automatically). OneAgent log records carry these; check the
+source record with `fieldsKeep "dt.*", "host.*", "k8s.*"` and copy what is there:
+`dt.entity.host`, `dt.entity.host_group`, `dt.entity.kubernetes_cluster`, `dt.entity.process_group`,
+`dt.entity.process_group_instance`, `dt.entity.service`, `dt.host_group.id`, `dt.smartscape.host`,
+`dt.smartscape.process`, `dt.smartscape.container`, `dt.smartscape.service`, `dt.smartscape_source.id`,
+`dt.smartscape_source.type`, `host.name`, `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`. These are bounded
+(one value per process) and carry no personal data, so they don't break the `include` discipline above.
+
 ### The `matcher`
 
 A DQL matcher expression evaluated per record, not a full query - no `fetch`, no pipe stages.

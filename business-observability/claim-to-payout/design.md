@@ -91,5 +91,8 @@ as a failure. Events captured before the fix keep their old timestamps, so views
   the app's choices (3 hours) showed as "Select an option". The entity appeared when a user with
   `business-analytics:business-flows:write` picked 4 hours and saved the flow in the Business Flow app. That save also
   set `analysisCustomLabel` to "Unique flows fulfilled" and dropped `isRoot`; business-flow.json now matches.
+  The entity had no edges at first: the log-based processors copied only business fields, so the events had no host
+  or process context. Since 21:17 UTC every processor also copies 17 topology fields from its log line
+  (`dt.entity.*`, `dt.smartscape.*`, `host.name`, `k8s.*`); edges follow on the entity's next refreshes.
   **Re-apply this flow on top of the live object**, never the file alone: the live `smartscapeEntityId` (kept out of
   git) must be preserved, or the flow loses its entity.
