@@ -20,8 +20,8 @@ where they are lost (rejected or expired).
 - Correlation field (normalized): `quoteRequestId` (the insurance quote request ID, per run: one per quote)
 - Analysis type: `conversion` / label "Policies issued"
 - KPI: `monthlyPremium` as "Premium bound" (CHF per month), calculation `sum`, carried by `policy-issued`
-- Expected end-to-end duration: under 5 minutes in the demo (customer decision follows the offer within seconds to minutes;
-  unanswered quotes expire)
+- Expected end-to-end duration: about 10 minutes on average in the demo (median 8 minutes, at most 45; see "Realistic
+  lifecycle" below). Unanswered quotes expire after 60 minutes.
 - Priority: high
 - Default-pipeline side effect: the matched log lines (a handful per quote) go to the new pipeline instead of the
   default logs pipeline. They are still stored in the default logs bucket.
@@ -62,6 +62,32 @@ sent from code).
   the logger name in JSON and plain-text logs. The misleading upstream log text is left unchanged.
 - **Fallback premiums had no step 2.** The fallback line is now parsed too, and `premiumSource` tells the two apart.
   It did not occur in the 24 hours checked.
+
+### Realistic lifecycle (2026-12-31)
+
+The flow averaged 1.5 to 2.7 minutes: the load generator accepted 85% of quotes the moment it saw the offer (median 31 s
+after it, p90 2 minutes) and gave up after 15 minutes, while quotes stayed valid for 30 days, so walk-aways never showed
+as expired. In personal lines, rating is instant and binding issues the policy at once, but customers decide hours to
+days after the offer (quotes are valid about 30 days) and many never answer. The demo compresses that:
+
+| Step | Before | Now |
+|---|---|---|
+| Requested → offered | 1-3 s (automatic rating) | unchanged |
+| Offered → decision | median 31 s | log-normal, median 8 minutes, p90 about 20, at most 45 (Locust return visits) |
+| Outcomes | 85% accepted, 15% rejected | 65% accepted, 15% declined, 20% never answer and expire |
+| Quote validity | 30 days | 60 minutes (`QUOTE_VALIDITY_MINUTES`; the expiry check runs every minute) |
+| Accepted → issued | milliseconds | unchanged (online binding) |
+
+Expected average: about 10 minutes, under the 30-minute limit for Business Flow KPI alerts. The flow's monitoring
+timeframe goes from 1 to 4 hours (at least 3-4 times the average and longer than the 60-minute expiry) and its bucket
+is set explicitly to `default_bizevents`. The dashboard's stuck tile now flags each step against its own expected
+wait: not offered after 5 minutes, offered but neither decided nor expired after 65 minutes, accepted but not issued
+after 5 minutes. About 15% fewer policies are issued, so somewhat fewer invoices and claims follow.
+
+Also in this change: every log-based step copies the host, process and trace fields (as in Claim-to-Payout), so the
+Business Flow can link the flow's entity to its hosts and processes and each event opens its trace. The logs route now
+also matches the fallback "quote-rating-service failed for request" line, which the pipeline parsed but the route did
+not send to it.
 
 ## Review gates
 

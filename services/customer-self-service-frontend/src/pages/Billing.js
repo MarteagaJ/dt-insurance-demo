@@ -45,6 +45,23 @@ function isPaid(invoice: Object): boolean {
   return /^(paid|settled|closed|cancel)/i.test(invoiceStatus(invoice))
 }
 
+// Autopay invoices are charged by billing-service on the due date; customers pay
+// the others themselves. Collecting (autopay in progress) and suspended (grace
+// period over) invoices cannot be paid here.
+function canPay(invoice: Object): boolean {
+  const status = invoiceStatus(invoice)
+  if (isPaid(invoice) || /^(collecting|suspended)/i.test(status)) return false
+  return invoice.collectionMethod !== "autopay" || /^overdue/i.test(status)
+}
+
+function statusColor(invoice: Object): string {
+  const status = invoiceStatus(invoice)
+  if (isPaid(invoice)) return "green"
+  if (/^overdue/i.test(status)) return "red"
+  if (/^suspended/i.test(status)) return "grey"
+  return "orange"
+}
+
 function formatAmount(amount: any, currency: ?string): string {
   const n = Number(amount)
   return amount == null || isNaN(n)
@@ -154,7 +171,8 @@ export default class Billing extends React.Component<Props, State> {
           <Header as="h3">
             Billing
             <Header.Subheader>
-              Your premium invoices. Unpaid invoices can be paid by card.
+              Your premium invoices. Autopay invoices are charged on the due
+              date; you can pay the others by card.
             </Header.Subheader>
           </Header>
           {isLoading && invoices == null && <Loader active inline="centered" />}
@@ -180,7 +198,7 @@ export default class Billing extends React.Component<Props, State> {
                 )}
                 {list.map((invoice, index) => {
                   const id = invoiceId(invoice)
-                  const paid = isPaid(invoice)
+                  const payable = canPay(invoice)
                   return (
                     <Table.Row key={id || index} data-testid="billing-invoice">
                       <Table.Cell>
@@ -193,17 +211,27 @@ export default class Billing extends React.Component<Props, State> {
                       </Table.Cell>
                       <Table.Cell>
                         {formatDate(invoice.dueDate || invoice.due_date || invoice.createdAt)}
+                        {invoice.dueDate && (
+                          <div style={{ color: "#888", fontSize: "0.9em" }}>
+                            {moment(invoice.dueDate).format("HH:mm")}
+                          </div>
+                        )}
                       </Table.Cell>
                       <Table.Cell textAlign="right">
                         {formatAmount(invoice.amount, invoice.currency)}
                       </Table.Cell>
                       <Table.Cell>
-                        <Label size="small" color={paid ? "green" : "orange"}>
+                        <Label size="small" color={statusColor(invoice)}>
                           {invoiceStatus(invoice)}
                         </Label>
+                        {invoice.collectionMethod === "autopay" && (
+                          <div style={{ color: "#888", fontSize: "0.9em" }}>
+                            Autopay
+                          </div>
+                        )}
                       </Table.Cell>
                       <Table.Cell collapsing>
-                        {!paid && (
+                        {payable && (
                           <Button
                             primary
                             size="small"

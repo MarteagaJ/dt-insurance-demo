@@ -177,6 +177,7 @@ services:
       QUOTE_SERVICE_URL: http://quote-rating-service:8210
       BILLING_SERVICE_URL: http://billing-service:8240
       AUTO_QUOTE_RESPONSE: ${AUTO_QUOTE_RESPONSE:-true}
+      QUOTE_VALIDITY_MINUTES: ${QUOTE_VALIDITY_MINUTES:-60}
     depends_on:
       postgres:
         condition: service_healthy
@@ -338,6 +339,10 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-lakeside}
       DB_NAME: billing
       PAYMENT_GATEWAY_URL: http://payment-gateway-mock:8250
+      INVOICE_DUE_SECONDS: ${INVOICE_DUE_SECONDS:-900}
+      AUTOPAY_SHARE: ${AUTOPAY_SHARE:-0.6}
+      COLLECTION_RUN_INTERVAL_SECONDS: ${COLLECTION_RUN_INTERVAL_SECONDS:-300}
+      GRACE_PERIOD_SECONDS: ${GRACE_PERIOD_SECONDS:-900}
     depends_on:
       postgres:
         condition: service_healthy

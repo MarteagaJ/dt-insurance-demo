@@ -27,7 +27,7 @@ The configuration is designed and applied with the
 |---|---|---|---|---|
 | [Quote-to-Policy](quote-to-policy/design.md) | `quoteRequestId` | quote requested, quote offered, quote accepted / rejected / expired, policy issued (HTTP capture rule and logs: customer-self-service-backend, policy-management-backend) | Premium bound (CHF per month) | `[lakeside-mutual] Quote-to-Policy - Business Observability` |
 | [Claim-to-Payout](claim-to-payout/design.md) | `claimId` | claim submitted, claim referred to an adjuster, claim approved / rejected (logs: claims-service), payout completed (logs: billing-service), payout failed (logs: claims-service, after the last retry) | Claims paid (CHF) | `[lakeside-mutual] Claim-to-Payout - Business Observability` |
-| [Premium collection](premium-collection/design.md) | `invoiceId` | invoice issued, payment completed / failed (logs: billing-service) | Premium collected (CHF) | `[lakeside-mutual] Premium collection - Business Observability` |
+| [Premium collection](premium-collection/design.md) | `invoiceId` | invoice issued, payment reminder (overdue), payment completed / failed, cover suspended (logs: billing-service) | Premium collected (CHF) | `[lakeside-mutual] Premium collection - Business Observability` |
 
 `executive-overview/dashboard.json` is the **`[lakeside-mutual] Business overview`** dashboard: premium bound, claims paid and
 premium collected side by side, with quote conversion, claims approval and gateway failures.

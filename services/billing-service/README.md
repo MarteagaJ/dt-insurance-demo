@@ -9,7 +9,7 @@ See [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) for the full service co
 
 | Method | Path | Body / query | Result |
 |---|---|---|---|
-| `POST` | `/api/invoices` | `{customerId, policyId, amount, currency}` (`currency` defaults to `CHF`) | `201` invoice `{id, customerId, policyId, amount, currency, status: open, createdAt}` |
+| `POST` | `/api/invoices` | `{customerId, policyId, amount, currency}` (`currency` defaults to `CHF`) | `201` invoice `{id, customerId, policyId, amount, currency, status: open, createdAt, dueDate, collectionMethod: autopay\|manual, collectionAttempts}` |
 | `GET` | `/api/invoices?customerId=` | optional `customerId` | `200` list of invoices, newest first (at most 200) |
 | `POST` | `/api/payments` | `{invoiceId?, customerId, amount, method: card\|ach}` | `201` payment `{id, invoiceId, customerId, amount, currency, method, status: succeeded, gatewayTransactionId, createdAt}`; marks the invoice `paid` |
 | `POST` | `/api/payouts` | `{claimId, customerId, amount}` | `201` payout `{id, claimId, customerId, amount, currency, status: succeeded, gatewayTransactionId, createdAt}` |
@@ -17,11 +17,29 @@ See [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) for the full service co
 
 Payment rules:
 
-* With `invoiceId`, the invoice must exist (`404`) and be open (`409` when already paid). `amount` and `customerId` default to the invoice's values.
+* With `invoiceId`, the invoice must exist (`404`) and be `open` or `overdue` (`409` when it is paid, being collected by autopay, or
+  suspended). `amount` and `customerId` default to the invoice's values. Customers may pay an autopay invoice early.
 * `method` defaults to `card`. Other values return `400`.
 * Payments call `POST {PAYMENT_GATEWAY_URL}/v1/charges`, payouts call `POST {PAYMENT_GATEWAY_URL}/v1/payouts`, through an `otelhttp`
   client with a 10 s timeout. A transport error, a timeout, a non-2xx answer or `status: failed` returns **`502`**
   `{error, detail, paymentId|payoutId, status: failed}`; the failed attempt is still stored.
+
+## Invoice lifecycle
+
+Time is compressed like the rest of the demo (15 minutes stand for 30 days). A background task ([lifecycle.go](lifecycle.go)):
+
+* **Due date and collection method**: every invoice is due `INVOICE_DUE_SECONDS` after it is issued; `AUTOPAY_SHARE` of the
+  invoices are on autopay (direct debit or a card on file), the rest are paid by the customer.
+* **Collection runs**: every `COLLECTION_RUN_INTERVAL_SECONDS` on the clock (:00, :05, ... by default) it charges the autopay
+  invoices that are due (span `billing.collection_run`, one child span `billing.autopay_charge` per invoice; method `card` or `ach`).
+  A failed charge is retried in the next run, up to `COLLECTION_MAX_ATTEMPTS`.
+* **Reminder**: an unpaid manual invoice past its due date, or an autopay invoice whose last attempt failed, becomes `overdue` and
+  `payment reminder sent` is logged.
+* **Suspension**: `GRACE_PERIOD_SECONDS` after the due date an overdue invoice becomes `suspended` and
+  `cover suspended for an unpaid invoice` is logged.
+
+Invoice statuses: `open`, `collecting`, `overdue`, `paid`, `suspended`. Invoices created before due dates existed have no
+`dueDate` or `collectionMethod` and are left out of collection, reminders and suspension.
 
 ## Configuration
 
@@ -35,10 +53,18 @@ Payment rules:
 | `FLAG_SERVICE_URL` / `FLAG_POLL_INTERVAL_SECONDS` | `http://feature-flag-service:8200` / `5` | Feature-flag client |
 | `APP_VERSION` / `DEPLOYMENT_ENV` | `dev` / `demo` | `service.version` / `deployment.environment` |
 | `LOG_FORMAT` | `json` | `json` or `text` |
+| `INVOICE_DUE_SECONDS` | `900` | Invoice due date after issue (stands for 30 days) |
+| `AUTOPAY_SHARE` | `0.6` | Share of invoices on autopay |
+| `COLLECTION_RUN_INTERVAL_SECONDS` | `300` | Autopay collection run interval, aligned to the clock |
+| `COLLECTION_MAX_ATTEMPTS` | `3` | Autopay attempts before the customer is reminded |
+| `GRACE_PERIOD_SECONDS` | `900` | Time after the due date before the cover is suspended |
+| `LIFECYCLE_INTERVAL_SECONDS` | `15` | How often reminders, suspensions and due collection runs are checked |
 | `DT_ENV_URL`, `DT_API_TOKEN`, `OTEL_*` | | See [Observability](#observability) |
 
 With Postgres the service waits up to two minutes for the database, creates the `billing` database if it is missing,
-and creates the `invoices`, `payments` and `payouts` tables (`CREATE TABLE IF NOT EXISTS`).
+and creates the `invoices`, `payments` and `payouts` tables (`CREATE TABLE IF NOT EXISTS`). The invoice lifecycle columns
+(`due_at`, `collection_method`, `collection_attempts`, `reminded_at`, `suspended_at`) are added to an existing table at startup
+(`ADD COLUMN IF NOT EXISTS`).
 
 ## Feature flags
 
@@ -82,9 +108,11 @@ Code lives in `internal/telemetry` (duplicated in payment-gateway-mock, so each 
 
   | Log line | Extra fields |
   |---|---|
-  | `invoice created` | `invoice.id`, `policy.id` |
-  | `payment completed` | `payment.id`, `invoice.id` (empty for ad-hoc payments), `method`, `payment.status`, `gateway.transaction.id` |
-  | `payment failed at the payment gateway` | `payment.id`, `invoice.id`, `method`, `payment.status`, `error` |
+  | `invoice created` | `invoice.id`, `policy.id`, `invoice.due_at`, `invoice.collection_method` |
+  | `payment completed` | `payment.id`, `invoice.id` (empty for ad-hoc payments), `method`, `payment.status`, `payment.channel` (`customer`, `autopay`), `invoice.collection_method`, `collection.attempt`, `gateway.transaction.id` |
+  | `payment failed at the payment gateway` | `payment.id`, `invoice.id`, `method`, `payment.status`, `payment.channel`, `invoice.collection_method`, `collection.attempt`, `error` |
+  | `payment reminder sent` (WARN) | `invoice.id`, `policy.id`, `invoice.collection_method`, `invoice.due_at`, `invoice.suspend_at`, `reminder.reason` |
+  | `cover suspended for an unpaid invoice` (WARN) | `invoice.id`, `policy.id`, `invoice.collection_method`, `invoice.due_at`, `collection.attempts` |
   | `payout completed` | `payout.id`, `claim.id`, `payout.status`, `gateway.transaction.id` |
   | `payout failed at the payment gateway` | `payout.id`, `claim.id`, `payout.status`, `error` |
 

@@ -12,9 +12,9 @@
           "id": "processor_premium-collection_parse_billing",
           "description": "Business fields from the JSON 'billing' log line",
           "enabled": true,
-          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and (matchesPhrase(content, \"invoice created\") or matchesPhrase(content, \"payment completed\") or matchesPhrase(content, \"payment failed at the payment gateway\"))",
+          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and (matchesPhrase(content, \"invoice created\") or matchesPhrase(content, \"payment completed\") or matchesPhrase(content, \"payment failed at the payment gateway\") or matchesPhrase(content, \"payment reminder sent\") or matchesPhrase(content, \"cover suspended for an unpaid invoice\"))",
           "dql": {
-            "script": "parse content, \"JSON:j\"\n| fieldsAdd invoice.id = toString(j[`invoice.id`]), payment.id = toString(j[`payment.id`]), policy.id = toString(j[`policy.id`]), customer.id = toString(j[`customer.id`]), billing.amount = toDouble(j[`amount`]), billing.currency = toString(j[`currency`]), payment.method = toString(j[`method`]), payment.error = toString(j[`error`])\n| fieldsRemove j"
+            "script": "parse content, \"JSON:j\"\n| fieldsAdd invoice.id = toString(j[`invoice.id`]), payment.id = toString(j[`payment.id`]), policy.id = toString(j[`policy.id`]), customer.id = toString(j[`customer.id`]), billing.amount = toDouble(j[`amount`]), billing.currency = toString(j[`currency`]), payment.method = toString(j[`method`]), payment.error = toString(j[`error`])\n| fieldsAdd invoice.collection_method = toString(j[`invoice.collection_method`]), invoice.due_at = toString(j[`invoice.due_at`]), payment.channel = toString(j[`payment.channel`]), collection.attempt = toLong(j[`collection.attempt`]), collection.attempts = toLong(j[`collection.attempts`]), reminder.reason = toString(j[`reminder.reason`])\n| fieldsRemove j"
           }
         }
       ]
@@ -65,9 +65,306 @@
                   "destinationFieldName": "currency"
                 },
                 {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.collection_method",
+                  "destinationFieldName": "collectionMethod"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.due_at",
+                  "destinationFieldName": "dueAt"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_sampled",
+                  "destinationFieldName": "trace_sampled"
+                },
+                {
                   "extractionType": "constant",
                   "constantFieldName": "processStep",
                   "constantValue": "invoice-issued"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_premium-collection_payment-reminder",
+          "description": "lakeside-mutual.premium-collection.payment-reminder",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"payment reminder sent\") and isNotNull(invoice.id) and invoice.id != \"\"",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.premium-collection"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.premium-collection.payment-reminder"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.id",
+                  "destinationFieldName": "invoiceId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "policy.id",
+                  "destinationFieldName": "policyId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "customer.id",
+                  "destinationFieldName": "customerId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "billing.amount",
+                  "destinationFieldName": "invoiceAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "billing.currency",
+                  "destinationFieldName": "currency"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.collection_method",
+                  "destinationFieldName": "collectionMethod"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.due_at",
+                  "destinationFieldName": "dueAt"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "reminder.reason",
+                  "destinationFieldName": "reminderReason"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_sampled",
+                  "destinationFieldName": "trace_sampled"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "payment-reminder"
                 }
               ]
             }
@@ -120,6 +417,131 @@
                   "extractionType": "field",
                   "sourceFieldName": "payment.error",
                   "destinationFieldName": "error"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "payment.channel",
+                  "destinationFieldName": "paymentChannel"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.collection_method",
+                  "destinationFieldName": "collectionMethod"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "collection.attempt",
+                  "destinationFieldName": "collectionAttempt"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_sampled",
+                  "destinationFieldName": "trace_sampled"
                 },
                 {
                   "extractionType": "constant",
@@ -179,9 +601,311 @@
                   "destinationFieldName": "customerId"
                 },
                 {
+                  "extractionType": "field",
+                  "sourceFieldName": "payment.channel",
+                  "destinationFieldName": "paymentChannel"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.collection_method",
+                  "destinationFieldName": "collectionMethod"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "collection.attempt",
+                  "destinationFieldName": "collectionAttempt"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_sampled",
+                  "destinationFieldName": "trace_sampled"
+                },
+                {
                   "extractionType": "constant",
                   "constantFieldName": "processStep",
                   "constantValue": "payment-completed"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "bizevent",
+          "id": "processor_premium-collection_cover-suspended",
+          "description": "lakeside-mutual.premium-collection.cover-suspended",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"cover suspended for an unpaid invoice\") and isNotNull(invoice.id) and invoice.id != \"\"",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.premium-collection"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.premium-collection.cover-suspended"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.id",
+                  "destinationFieldName": "invoiceId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "policy.id",
+                  "destinationFieldName": "policyId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "customer.id",
+                  "destinationFieldName": "customerId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "billing.amount",
+                  "destinationFieldName": "invoiceAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "billing.currency",
+                  "destinationFieldName": "currency"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.collection_method",
+                  "destinationFieldName": "collectionMethod"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "invoice.due_at",
+                  "destinationFieldName": "dueAt"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "collection.attempts",
+                  "destinationFieldName": "collectionAttempts"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host",
+                  "destinationFieldName": "dt.entity.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.host_group",
+                  "destinationFieldName": "dt.entity.host_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.kubernetes_cluster",
+                  "destinationFieldName": "dt.entity.kubernetes_cluster"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group",
+                  "destinationFieldName": "dt.entity.process_group"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.process_group_instance",
+                  "destinationFieldName": "dt.entity.process_group_instance"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.entity.service",
+                  "destinationFieldName": "dt.entity.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.host_group.id",
+                  "destinationFieldName": "dt.host_group.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.host",
+                  "destinationFieldName": "dt.smartscape.host"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.process",
+                  "destinationFieldName": "dt.smartscape.process"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.container",
+                  "destinationFieldName": "dt.smartscape.container"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape.service",
+                  "destinationFieldName": "dt.smartscape.service"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.id",
+                  "destinationFieldName": "dt.smartscape_source.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "dt.smartscape_source.type",
+                  "destinationFieldName": "dt.smartscape_source.type"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "host.name",
+                  "destinationFieldName": "host.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.cluster.name",
+                  "destinationFieldName": "k8s.cluster.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.namespace.name",
+                  "destinationFieldName": "k8s.namespace.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "k8s.pod.name",
+                  "destinationFieldName": "k8s.pod.name"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span_id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_id",
+                  "destinationFieldName": "trace.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "span_id",
+                  "destinationFieldName": "span.id"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "trace_sampled",
+                  "destinationFieldName": "trace_sampled"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "cover-suspended"
                 }
               ]
             }

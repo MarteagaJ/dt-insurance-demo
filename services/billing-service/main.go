@@ -82,7 +82,10 @@ func main() {
 		flags:   flagClient,
 		metrics: metrics,
 		logger:  logger,
+		// Due dates, autopay collection runs, reminders and cover suspension (lifecycle.go).
+		lifecycle: loadLifecycleConfig(),
 	}
+	go srv.runLifecycle(ctx)
 
 	port := envOr("PORT", "8240")
 	httpServer := &http.Server{

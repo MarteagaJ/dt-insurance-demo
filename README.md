@@ -59,10 +59,12 @@ for a laptop, Kubernetes, and AWS (EKS or a single EC2 instance).
 ### Business flows (what the load exercises)
 
 1. **Instant estimate** (anonymous, the highest-volume path): portal → quote-rating-service.
-2. **Quote → policy**: the customer requests a quote → JMS → policy-management auto-prices it via quote-rating-service → the customer accepts →
-   a policy is created → the risk server is notified over ActiveMQ → billing opens the first premium invoice.
+2. **Quote → policy**: the customer requests a quote → JMS → policy-management auto-prices it via quote-rating-service → the customer comes
+   back minutes later and accepts (or declines, or never comes back and the quote expires after 60 minutes) → a policy is created → the
+   risk server is notified over ActiveMQ → billing opens the first premium invoice, due 15 minutes later.
 3. **Claim**: the customer files a claim → claims-service verifies the policy, gets a fraud score, stores the claim, and auto-approves low-risk claims → billing pays out through the payment gateway.
-4. **Premium payment**: the customer pays an invoice → billing-service → payment gateway.
+4. **Premium payment**: billing-service charges autopay invoices in a collection run on the due date, and customers pay the others
+   themselves → payment gateway. Unpaid invoices get a reminder at the due date and the cover is suspended 15 minutes later.
 5. **Call center and underwriting**: agents search customers and interaction logs, and underwriters browse policies.
 
 Flows 2-4 are modelled in Dynatrace as the Quote-to-Policy, Claim-to-Payout and Premium collection business flows, with

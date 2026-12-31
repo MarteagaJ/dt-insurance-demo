@@ -7,7 +7,10 @@ All traffic goes through the web-gateway (docs/ARCHITECTURE.md §2):
   /api/quotes, /api/claims, /api/invoices, /api/payments -> new services (path unchanged)
 
 User classes:
-  CustomerPortalUser (heaviest) - estimates, login/signup, profile, policies, quote request -> accept, claims, invoices.
+  CustomerPortalUser (heaviest) - estimates, login/signup, profile, policies, quote requests, claims, invoices.
+                                  Customers come back later (return visits) to accept or decline a quote, or never
+                                  (the quote expires), and to pay manual premium invoices (autopay is collected by
+                                  billing-service).
                                   Logs in as one of the seeded customers from demo_users.py (skewed), or signs up.
   CallCenterAgent               - customer search/list/details, interaction logs, notifications
   Underwriter                   - policy-management policies, customers, quote requests
@@ -23,8 +26,11 @@ import os
 import random
 import time
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
+
+import heapq
+import re
 
 import gevent
 from locust import HttpUser, LoadTestShape, between, events, task
@@ -67,6 +73,20 @@ SUMMARY_INTERVAL_SECONDS = _env_int("SUMMARY_INTERVAL_SECONDS", 60)
 SIGNUP_RATIO = _env_float("SIGNUP_RATIO", 0.4)
 SIGNUP_PASSWORD = _env("SIGNUP_PASSWORD", "loadgen-Passw0rd")
 
+# Customer behaviour after a quote (docs/ARCHITECTURE.md §4 flow 2), compressed from days to minutes like the rest
+# of the demo. Customers come back later to decide (log-normal delay) or never come back, and the quote expires
+# (policy-management-backend QUOTE_VALIDITY_MINUTES, 60 by default).
+QUOTE_ACCEPT_SHARE = _env_float("QUOTE_ACCEPT_SHARE", 0.65)
+QUOTE_DECLINE_SHARE = _env_float("QUOTE_DECLINE_SHARE", 0.15)  # the rest walk away
+QUOTE_DECISION_MEDIAN_SECONDS = _env_float("QUOTE_DECISION_MEDIAN_SECONDS", 480)
+QUOTE_DECISION_MAX_SECONDS = _env_float("QUOTE_DECISION_MAX_SECONDS", 2700)
+# Premium invoices (billing-service): autopay invoices are collected on the due date by billing-service itself;
+# customers who pay manually come back to pay after a log-normal delay (most before the due date, some after the
+# reminder) and a few never pay, so their cover is suspended.
+INVOICE_NEVER_PAY_SHARE = _env_float("INVOICE_NEVER_PAY_SHARE", 0.05)
+INVOICE_PAY_MEDIAN_SECONDS = _env_float("INVOICE_PAY_MEDIAN_SECONDS", 480)
+INVOICE_PAY_MAX_SECONDS = _env_float("INVOICE_PAY_MAX_SECONDS", 1680)
+
 SS = "/api/self-service"
 PM = "/api/policy"
 CM = "/api/customer-management"
@@ -102,6 +122,63 @@ def claim_type_for(policy_type: str) -> str:
         if key in text:
             return value
     return random.choice(["auto", "home", "health"])
+
+
+def lognormal_delay(median: float, sigma: float, low: float, high: float) -> float:
+    return min(max(random.lognormvariate(math.log(median), sigma), low), high)
+
+
+def parse_ts(value: Any) -> Optional[float]:
+    """Epoch seconds from an ISO-8601 timestamp such as billing-service's 2026-12-31T10:00:00.123456789Z."""
+    if not isinstance(value, str):
+        return None
+    m = re.match(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$", value.strip())
+    if not m:
+        return None
+    base = datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S")
+    tz = m.group(3) or "Z"
+    if tz == "Z":
+        offset = 0
+    else:
+        sign = -1 if tz[0] == "-" else 1
+        digits = tz[1:].replace(":", "")
+        offset = sign * (int(digits[:2]) * 3600 + int(digits[2:]) * 60)
+    frac = float("0." + m.group(2)) if m.group(2) else 0.0
+    return base.replace(tzinfo=timezone.utc).timestamp() - offset + frac
+
+
+class ReturnVisits:
+    """Customers who come back later, after the visit that created the quote or invoice has ended.
+
+    Locust sessions last a few minutes, but customers decide on quotes and pay invoices minutes to hours later
+    (compressed days). Visits are kept per Locust process in time order and carried out by whichever portal user
+    picks them up once they are due. If the process restarts, planned visits are lost: those quotes expire and
+    those invoices go to reminders and suspension, as with customers who never come back.
+    """
+
+    MAX_PLANNED = 5000
+
+    def __init__(self) -> None:
+        self._heap: List[Tuple[float, int, Dict[str, Any]]] = []
+        self._seq = 0
+
+    def plan(self, due: float, visit: Dict[str, Any]) -> None:
+        if len(self._heap) >= self.MAX_PLANNED:
+            return
+        self._seq += 1
+        heapq.heappush(self._heap, (due, self._seq, visit))
+
+    def take_due(self, limit: int) -> List[Dict[str, Any]]:
+        now, out = time.time(), []
+        while self._heap and self._heap[0][0] <= now and len(out) < limit:
+            out.append(heapq.heappop(self._heap)[2])
+        return out
+
+    def __len__(self) -> int:
+        return len(self._heap)
+
+
+RETURN_VISITS = ReturnVisits()
 
 
 def safe_json(response) -> Any:
@@ -156,7 +233,9 @@ class CustomerPortalUser(ApiUser):
         self.customer_id: Optional[str] = None
         self.customer: Dict[str, Any] = {}
         self.policies: List[Dict[str, Any]] = []
-        self.pending_quotes: Dict[int, float] = {}
+        self.quotes_requested = 0
+        self.email: Optional[str] = None
+        self.password: Optional[str] = None
         self.tasks_left = random.randint(20, 60)
         # A returning customer: one of the seeded customers, skewed so some come back far more often (demo_users.py).
         self.demo_customer = CUSTOMERS.pick()
@@ -174,6 +253,7 @@ class CustomerPortalUser(ApiUser):
         if status != 200 or not isinstance(body, dict) or not body.get("token"):
             return False
         self.token = body["token"]
+        self.email, self.password = email, password
         _, user = self.call("GET", SS + "/user", "/api/self-service/user", headers=self.auth())
         if isinstance(user, dict):
             self.customer_id = user.get("customerId")
@@ -257,14 +337,15 @@ class CustomerPortalUser(ApiUser):
             return
         _, body = self.call("GET", SS + "/customers/%s/insurance-quote-requests" % self.customer_id,
                             "/api/self-service/customers/[id]/insurance-quote-requests", headers=self.auth())
-        if isinstance(body, list):
-            for qr in body[:5]:
-                if self.current_status(qr) == "QUOTE_RECEIVED" and qr.get("id") is not None:
-                    self.pending_quotes.setdefault(int(qr["id"]), time.time())
+        if isinstance(body, list) and body and random.random() < 0.5:
+            qr = random.choice(body[:5])
+            if isinstance(qr, dict) and qr.get("id") is not None:
+                self.call("GET", SS + "/insurance-quote-requests/%s" % qr["id"],
+                          "/api/self-service/insurance-quote-requests/[id]", headers=self.auth())
 
     @task(1)
     def request_quote(self) -> None:
-        if not self.ensure_session() or len(self.pending_quotes) >= 3:
+        if not self.ensure_session() or self.quotes_requested >= 3:
             return
         c = self.customer
         postal, city = random.choice(CITIES)
@@ -290,31 +371,76 @@ class CustomerPortalUser(ApiUser):
         status, body = self.call("POST", SS + "/insurance-quote-requests", "/api/self-service/insurance-quote-requests",
                                  headers=self.auth(), json=payload)
         if status == 200 and isinstance(body, dict) and body.get("id") is not None:
-            self.pending_quotes[int(body["id"])] = time.time()
+            self.quotes_requested += 1
+            self.plan_quote_decision(int(body["id"]))
+
+    def plan_quote_decision(self, quote_request_id: int) -> None:
+        """The customer comes back later to accept or decline the offer, or never comes back (the quote expires)."""
+        r = random.random()
+        if r >= QUOTE_ACCEPT_SHARE + QUOTE_DECLINE_SHARE or not self.email or not self.password:
+            return  # walks away
+        decision = "QUOTE_ACCEPTED" if r < QUOTE_ACCEPT_SHARE else "QUOTE_REJECTED"
+        delay = lognormal_delay(QUOTE_DECISION_MEDIAN_SECONDS, 0.75, 60, QUOTE_DECISION_MAX_SECONDS)
+        RETURN_VISITS.plan(time.time() + delay, {
+            "kind": "quote-decision", "quoteRequestId": quote_request_id, "decision": decision,
+            "email": self.email, "password": self.password, "customerId": self.customer_id,
+        })
+
+    def plan_invoice_payment(self, customer_id: str, accepted_at: float) -> None:
+        """After accepting, the customer pays the first premium invoice later, unless it is on autopay."""
+        if random.random() < INVOICE_NEVER_PAY_SHARE:
+            return
+        delay = lognormal_delay(INVOICE_PAY_MEDIAN_SECONDS, 0.6, 60, INVOICE_PAY_MAX_SECONDS)
+        RETURN_VISITS.plan(accepted_at + delay, {
+            "kind": "invoice-payment", "customerId": customer_id, "since": accepted_at - 5,
+        })
 
     @task(3)
-    def check_quotes(self) -> None:
-        """Poll submitted quote requests and accept (or sometimes reject) answered quotes."""
-        if not self.pending_quotes or not self.ensure_session():
+    def return_visits(self) -> None:
+        """Carry out customers' return visits that are due (decide on a quote, pay an invoice)."""
+        for visit in RETURN_VISITS.take_due(3):
+            if visit["kind"] == "quote-decision":
+                self.decide_quote(visit)
+            elif visit["kind"] == "invoice-payment":
+                self.pay_new_invoice(visit)
+
+    def decide_quote(self, visit: Dict[str, Any]) -> None:
+        status, body = self.call("POST", SS + "/auth", "/api/self-service/auth [login]",
+                                 json={"email": visit["email"], "password": visit["password"]})
+        if status != 200 or not isinstance(body, dict) or not body.get("token"):
             return
-        for qid, created in list(self.pending_quotes.items()):
-            if time.time() - created > 900:
-                self.pending_quotes.pop(qid, None)
+        auth = {"X-Auth-Token": body["token"]}
+        qid = visit["quoteRequestId"]
+        status, body = self.call("GET", SS + "/insurance-quote-requests/%d" % qid,
+                                 "/api/self-service/insurance-quote-requests/[id]", headers=auth)
+        if status != 200 or self.current_status(body) != "QUOTE_RECEIVED":
+            return  # expired, or already answered elsewhere
+        status, _ = self.call("PATCH", SS + "/insurance-quote-requests/%d" % qid,
+                              "/api/self-service/insurance-quote-requests/[id] [respond]",
+                              headers=auth, json={"status": visit["decision"]})
+        if status == 200 and visit["decision"] == "QUOTE_ACCEPTED" and visit.get("customerId"):
+            self.plan_invoice_payment(visit["customerId"], time.time())
+
+    def pay_new_invoice(self, visit: Dict[str, Any]) -> None:
+        """Pay the manual premium invoices opened since the quote was accepted (autopay ones are collected)."""
+        _, body = self.call("GET", "/api/invoices", "/api/invoices?customerId=[id]",
+                            params={"customerId": visit["customerId"]})
+        invoices = body if isinstance(body, list) else []
+        for inv in invoices:
+            if not isinstance(inv, dict) or inv.get("collectionMethod") != "manual":
                 continue
-            status, body = self.call("GET", SS + "/insurance-quote-requests/%d" % qid,
-                                     "/api/self-service/insurance-quote-requests/[id]", headers=self.auth())
-            if status in (401, 404):
-                self.pending_quotes.pop(qid, None)
+            if str(inv.get("status")) not in ("open", "overdue"):
                 continue
-            current = self.current_status(body)
-            if current == "QUOTE_RECEIVED":
-                decision = "QUOTE_ACCEPTED" if random.random() < 0.85 else "QUOTE_REJECTED"
-                self.call("PATCH", SS + "/insurance-quote-requests/%d" % qid,
-                          "/api/self-service/insurance-quote-requests/[id] [respond]",
-                          headers=self.auth(), json={"status": decision})
-                self.pending_quotes.pop(qid, None)
-            elif current not in (None, "REQUEST_SUBMITTED"):
-                self.pending_quotes.pop(qid, None)
+            created = parse_ts(inv.get("createdAt"))
+            if created is None or created < visit["since"]:
+                continue
+            # 409: paid on the portal or collected meanwhile
+            self.call("POST", "/api/payments", "/api/payments", expected=(200, 201, 409), json={
+                "invoiceId": inv.get("id"),
+                "customerId": visit["customerId"],
+                "amount": float(inv.get("amount") or 0) or None,
+                "method": random.choice(["card", "card", "card", "ach"]),
+            })
 
     @task(2)
     def file_claim(self) -> None:
@@ -355,21 +481,10 @@ class CustomerPortalUser(ApiUser):
             invoices = body.get("invoices") or body.get("items") or []
         else:
             invoices = []
-        open_invoices = [i for i in invoices if isinstance(i, dict)
-                         and str(i.get("status", "open")).lower() not in ("paid", "cancelled", "canceled", "void")]
+        # Premium invoices are paid on the customer's return visit (return_visits) or collected by autopay, so
+        # browsing the billing page only looks at them. Some customers make an ad-hoc payment without an invoice.
         method = random.choice(["card", "card", "card", "ach"])
-        if open_invoices:
-            inv = random.choice(open_invoices)
-            amount = inv.get("amount")
-            if isinstance(amount, dict):
-                amount = amount.get("amount")
-            self.call("POST", "/api/payments", "/api/payments", json={
-                "invoiceId": inv.get("id") or inv.get("invoiceId"),
-                "customerId": self.customer_id,
-                "amount": float(amount or 100.0),
-                "method": method,
-            })
-        elif random.random() < 0.3:
+        if random.random() < 0.3:
             self.call("POST", "/api/payments", "/api/payments [no invoice]", json={
                 "customerId": self.customer_id,
                 "amount": round(random.uniform(40, 400), 2),
@@ -551,11 +666,11 @@ def _summary_loop(environment) -> None:
             )[:3]
             log.info(
                 "summary shape=%s users=%d last_%ds: requests=%d failures=%d (%.1f%%) rps=%.1f | total: requests=%d "
-                "failures=%d avg=%.0fms p95=%.0fms | top failures: %s",
+                "failures=%d avg=%.0fms p95=%.0fms | planned return visits=%d | top failures: %s",
                 LOAD_SHAPE, runner.user_count, SUMMARY_INTERVAL_SECONDS, req_delta, fail_delta,
                 (100.0 * fail_delta / req_delta) if req_delta else 0.0, req_delta / float(SUMMARY_INTERVAL_SECONDS),
                 total.num_requests, total.num_failures, total.avg_response_time,
-                total.get_response_time_percentile(0.95) or 0,
+                total.get_response_time_percentile(0.95) or 0, len(RETURN_VISITS),
                 ", ".join("%s %s=%d" % (e.method, e.name, e.num_failures) for e in worst) or "none",
             )
         except Exception as exc:  # noqa: BLE001

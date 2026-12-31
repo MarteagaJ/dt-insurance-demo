@@ -10,6 +10,9 @@ problem-pattern flags and the load generator work. Works against Docker Compose
 
 Claims are paid in scheduled payment runs (every 15 minutes by default). Against a deployment with short runs
 (CLAIMS_PAYMENT_RUN_INTERVAL_SECONDS=10 in Compose, as CI does), set SMOKE_PAYOUT_WAIT_SECONDS=60 to check the payout too.
+Autopay premium invoices are charged in collection runs from their due date on (15 minutes after issue, runs every
+5 minutes by default). With INVOICE_DUE_SECONDS=20 and COLLECTION_RUN_INTERVAL_SECONDS=10 (CI), set
+SMOKE_COLLECTION_WAIT_SECONDS=90 to check the collection; otherwise an autopay invoice is paid by hand.
 
 Exit code 0 = all checks passed.
 """
@@ -220,13 +223,22 @@ def main() -> int:
                       claim.get("status") == "paid" and bool(claim.get("payoutId")), claim)
 
     print("== Premium payment (billing -> payment gateway)")
-    unpaid = [i for i in (inv or []) if str(i.get("status", "")).lower() not in ("paid",)]
-    if check("an unpaid invoice exists", bool(unpaid), inv):
-        i = unpaid[0]
-        s, b = req("POST", GATEWAY + "/api/payments", {"invoiceId": i.get("id") or i.get("invoiceId"),
-                                                     "customerId": customer_id, "amount": i.get("amount"),
-                                                     "method": "card"})
-        check("payment succeeded", s in (200, 201), (s, b))
+    newest = (inv or [None])[0]  # newest first: the invoice of the policy issued above
+    if check("the new invoice has a due date and a collection method",
+             isinstance(newest, dict) and bool(newest.get("dueDate"))
+             and newest.get("collectionMethod") in ("autopay", "manual"), newest):
+        wait = float(os.getenv("SMOKE_COLLECTION_WAIT_SECONDS", "0") or 0)
+        if newest.get("collectionMethod") == "autopay" and wait > 0:
+            deadline, cur = time.time() + wait, newest
+            while time.time() < deadline and cur.get("status") != "paid":
+                time.sleep(2)
+                cur = next((x for x in invoices() if x.get("id") == newest.get("id")), cur)
+            check("autopay invoice collected in a collection run (billing -> gateway)", cur.get("status") == "paid", cur)
+        else:
+            s, b = req("POST", GATEWAY + "/api/payments", {"invoiceId": newest.get("id"),
+                                                         "customerId": customer_id, "amount": newest.get("amount"),
+                                                         "method": "card"})
+            check("payment succeeded", s in (200, 201), (s, b))
 
     print("== Agent and underwriter APIs")
     s, b = req("GET", GATEWAY + "/api/customer-management/customers?limit=5")

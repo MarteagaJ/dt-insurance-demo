@@ -7,7 +7,7 @@
     "tiles": {
       "0": {
         "type": "markdown",
-        "content": "# Quote-to-Policy\nCustomer quote requests from the Customer Self-Service portal, automated underwriting and rating, the customer's decision, and the issued policy.\n\n**One instance =** one `quoteRequestId` &nbsp;|&nbsp; **Target completion:** 70% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.quote-to-policy`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
+        "content": "# Quote-to-Policy\nCustomer quote requests from the Customer Self-Service portal, automated underwriting and rating, the customer's decision, and the issued policy. Customers decide minutes after the offer (about 8 minutes median) or walk away, and quotes expire after 60 minutes (the demo's stand-in for 30 days).\n\n**One instance =** one `quoteRequestId` &nbsp;|&nbsp; **Target completion:** 70% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.quote-to-policy`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
       },
       "1": {
         "type": "data",
@@ -48,7 +48,7 @@
                   "color": {
                     "Default": "var(--dt-colors-charts-status-critical-default, #c62239)"
                   },
-                  "comparator": "\u2265",
+                  "comparator": "≥",
                   "label": "CRITICAL",
                   "value": 0
                 },
@@ -57,7 +57,7 @@
                   "color": {
                     "Default": "var(--dt-colors-charts-status-warning-default, #eea53c)"
                   },
-                  "comparator": "\u2265",
+                  "comparator": "≥",
                   "label": "WARN",
                   "value": 50
                 },
@@ -66,7 +66,7 @@
                   "color": {
                     "Default": "var(--dt-colors-charts-status-ideal-default, #2f6862)"
                   },
-                  "comparator": "\u2265",
+                  "comparator": "≥",
                   "label": "OK",
                   "value": 70
                 }
@@ -176,8 +176,8 @@
       },
       "8": {
         "type": "data",
-        "title": "Stuck in flight (over 10 minutes)",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.quote-to-policy\"\n| filter in(event.type, {\"lakeside-mutual.quote-to-policy.quote-requested\", \"lakeside-mutual.quote-to-policy.quote-offered\", \"lakeside-mutual.quote-to-policy.quote-accepted\", \"lakeside-mutual.quote-to-policy.policy-issued\", \"lakeside-mutual.quote-to-policy.quote-rejected\", \"lakeside-mutual.quote-to-policy.quote-expired\"})\n| filter isNotNull(quoteRequestId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.quote-to-policy.quote-requested\", 1, else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-offered\", 2, else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-accepted\", 3, else: 4))), stepName = if(event.type == \"lakeside-mutual.quote-to-policy.quote-requested\", \"1. Quote requested\", else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-offered\", \"2. Quote offered\", else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-accepted\", \"3. Quote accepted\", else: \"4. Policy issued\"))), isFailure = in(event.type, {\"lakeside-mutual.quote-to-policy.quote-rejected\", \"lakeside-mutual.quote-to-policy.quote-expired\"})\n| summarize {firstSeen = takeMin(timestamp), began = countIf(event.type == \"lakeside-mutual.quote-to-policy.quote-requested\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{quoteRequestId}\n| filter began == true and failed == false and furthestStep < 4\n| fieldsAdd age = now() - firstSeen\n| filter age > duration(10, unit:\"m\")\n| summarize stuck = count(), by:{furthestStepName}\n| sort stuck desc",
+        "title": "Stuck past the expected wait",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.quote-to-policy\"\n| filter in(event.type, {\"lakeside-mutual.quote-to-policy.quote-requested\", \"lakeside-mutual.quote-to-policy.quote-offered\", \"lakeside-mutual.quote-to-policy.quote-accepted\", \"lakeside-mutual.quote-to-policy.policy-issued\", \"lakeside-mutual.quote-to-policy.quote-rejected\", \"lakeside-mutual.quote-to-policy.quote-expired\"})\n| filter isNotNull(quoteRequestId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.quote-to-policy.quote-requested\", 1, else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-offered\", 2, else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-accepted\", 3, else: 4))), stepName = if(event.type == \"lakeside-mutual.quote-to-policy.quote-requested\", \"1. Quote requested\", else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-offered\", \"2. Quote offered\", else: if(event.type == \"lakeside-mutual.quote-to-policy.quote-accepted\", \"3. Quote accepted\", else: \"4. Policy issued\"))), isFailure = in(event.type, {\"lakeside-mutual.quote-to-policy.quote-rejected\", \"lakeside-mutual.quote-to-policy.quote-expired\"})\n| summarize {firstSeen = takeMin(timestamp), began = countIf(event.type == \"lakeside-mutual.quote-to-policy.quote-requested\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{quoteRequestId}\n| filter began == true and failed == false and furthestStep < 4\n| fieldsAdd age = now() - firstSeen\n| filter (furthestStep == 1 and age > duration(5, unit:\"m\")) or (furthestStep == 2 and age > duration(65, unit:\"m\")) or (furthestStep == 3 and age > duration(5, unit:\"m\"))\n| summarize stuck = count(), by:{furthestStepName}\n| sort stuck desc",
         "visualization": "categoricalBarChart",
         "visualizationSettings": {
           "chartSettings": {

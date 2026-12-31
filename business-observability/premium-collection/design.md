@@ -1,7 +1,8 @@
 # Premium collection - Business Observability Design
 
-From the premium invoice issued when a policy is created to the customer's payment. Answers: how much premium is billed
-and collected, how many payments fail at the gateway, and how long invoices stay open.
+From the premium invoice issued when a policy is created to its payment, by autopay or by the customer, with reminders and
+cover suspension for invoices that stay unpaid. Answers: how much premium is billed and collected, how many payments fail
+at the gateway, how many invoices go overdue or lose cover, and how long invoices stay open.
 
 - Slug: `premium-collection`
 - dtctl context: the team context for the shared demo tenant, kept out of git (pass it as `--context` on every command)
@@ -19,7 +20,8 @@ and collected, how many payments fail at the gateway, and how long invoices stay
 - Correlation field (normalized): `invoiceId` (per run: one per invoice)
 - Analysis type: `fulfillment` / label "Invoices paid"
 - KPI: `paymentAmount` as "Premium collected" (CHF), calculation `sum`, carried by `payment-completed`
-- Expected end-to-end duration: hours to days (customers pay open invoices on later visits)
+- Expected end-to-end duration: about 15 minutes on average in the demo (invoices are due 15 minutes after issue, standing
+  for 30 days; see "Realistic lifecycle" below). Unpaid invoices lose cover 30 minutes after issue.
 - Priority: high
 - Default-pipeline side effect: the matched billing-service log lines go to the new pipeline instead of the default
   logs pipeline. They are still stored in the default logs bucket.
@@ -29,12 +31,40 @@ and collected, how many payments fail at the gateway, and how long invoices stay
 
 | # | Step | Terminal | Mechanism | event.type | Correlation source | Captured fields |
 |---|------|----------|-----------|------------|--------------------|-----------------|
-| 1 | Invoice issued | no | logs `billing-service`: "invoice created" | `lakeside-mutual.premium-collection.invoice-issued` | JSON field `invoice.id` | invoiceId, policyId, customerId, invoiceAmount, currency |
-| 2e | Payment failed (isError) | no | logs `billing-service`: "payment failed at the payment gateway" with a non-empty `invoice.id` | `lakeside-mutual.premium-collection.payment-failed` | JSON field `invoice.id` | invoiceId, paymentId, paymentAmount, currency, paymentMethod, error |
-| 2 | Payment completed | yes | logs `billing-service`: "payment completed" with a non-empty `invoice.id` (ad-hoc payments without an invoice are not premium collection and are skipped) | `lakeside-mutual.premium-collection.payment-completed` | JSON field `invoice.id` | invoiceId, paymentId, paymentAmount, currency, paymentMethod, customerId |
+| 1 | Invoice issued | no | logs `billing-service`: "invoice created" | `lakeside-mutual.premium-collection.invoice-issued` | JSON field `invoice.id` | invoiceId, policyId, customerId, invoiceAmount, currency, collectionMethod, dueAt |
+| 1r | Payment reminder (dashboard only, not a flow step) | no | logs `billing-service`: "payment reminder sent" (manual invoice unpaid at its due date, or autopay failed in every attempt) | `lakeside-mutual.premium-collection.payment-reminder` | JSON field `invoice.id` | invoiceId, policyId, customerId, invoiceAmount, currency, collectionMethod, dueAt, reminderReason |
+| 2e | Payment failed (isError) | no | logs `billing-service`: "payment failed at the payment gateway" with a non-empty `invoice.id` (a customer's attempt or an autopay attempt; both can be retried) | `lakeside-mutual.premium-collection.payment-failed` | JSON field `invoice.id` | invoiceId, paymentId, paymentAmount, currency, paymentMethod, paymentChannel, collectionMethod, collectionAttempt, error |
+| 2 | Payment completed | yes | logs `billing-service`: "payment completed" with a non-empty `invoice.id` (ad-hoc payments without an invoice are not premium collection and are skipped) | `lakeside-mutual.premium-collection.payment-completed` | JSON field `invoice.id` | invoiceId, paymentId, paymentAmount, currency, paymentMethod, customerId, paymentChannel (`customer`, `autopay`), collectionMethod, collectionAttempt |
+| 2s | Cover suspended (isError) | yes | logs `billing-service`: "cover suspended for an unpaid invoice" (grace period over) | `lakeside-mutual.premium-collection.cover-suspended` | JSON field `invoice.id` | invoiceId, policyId, customerId, invoiceAmount, currency, collectionMethod, dueAt, collectionAttempts |
+
+Every step also copies the host, process and trace fields (`dt.entity.*`, `dt.smartscape.*`, `k8s.*`, `host.name`,
+`trace_id`/`trace.id`, `span_id`/`span.id`, `trace_sampled`), so the Business Flow entity gets edges to the flow's hosts
+and processes and each event opens its trace (autopay payments open their collection run).
 
 User events are not used: the portal's payment result is confirmed by the same backend step, and Locust pays invoices
 through the API without a browser.
+
+## Realistic lifecycle (2026-12-31)
+
+The flow averaged 1 to 2 minutes (invoice to payment median about 1 minute, p90 20 minutes): invoices had no due date,
+and any load-generator customer who saw an open invoice paid it at once. In practice an insurer sends the premium
+invoice 2-4 weeks before it is due; most customers pay by direct debit or a card on file, charged on the due date, and
+the rest pay around the due date. Late payers get a reminder, and under Swiss law (VVG Art. 20) cover is suspended if
+the reminder's 14-day deadline passes. The demo compresses that (1 minute stands for about 2 days):
+
+| | Before | Now |
+|---|---|---|
+| Due date | none | 15 minutes after issue (`INVOICE_DUE_SECONDS`) |
+| Autopay (60%, `AUTOPAY_SHARE`) | none | charged by billing-service in the first collection run at or after the due date (runs every 5 minutes on the clock), up to 3 attempts |
+| Manual (40%) | paid within about a minute | paid on a later customer visit: log-normal, median 8 minutes after acceptance, at most 28; about 15% after the due date; 5% never |
+| Overdue | none | reminder at the due date (`payment-reminder`) |
+| Unpaid | stays open | cover suspended 15 minutes after the due date (`cover-suspended`, isError) |
+
+Expected average: about 15 minutes (autopay about 17, manual about 10), under the 30-minute limit for Business Flow KPI
+alerts. The reminder is not a flow step, because most invoices skip it (like the adjuster referral in Claim-to-Payout);
+the dashboard's funnel, stuck, reasons and cycle-time tiles show it. The flow's monitoring timeframe goes from 1 to 4
+hours and its bucket is set explicitly to `default_bizevents`. Invoices created before the change have no due date and
+are left out of collection, reminders and suspension.
 
 ## Review gates
 

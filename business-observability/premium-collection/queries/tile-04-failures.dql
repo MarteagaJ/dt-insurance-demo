@@ -1,4 +1,4 @@
 fetch bizevents
 | filter event.provider == "lakeside-mutual.premium-collection"
-| filter in(event.type, {"lakeside-mutual.premium-collection.payment-failed"})
+| filter in(event.type, {"lakeside-mutual.premium-collection.payment-failed", "lakeside-mutual.premium-collection.cover-suspended"})
 | summarize failures = countDistinctExact(invoiceId)

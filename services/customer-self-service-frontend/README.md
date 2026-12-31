@@ -45,7 +45,9 @@ Hypermedia links returned by the backends (e.g. `address.change`) are rebased on
 
 * **Get a Quote** (`/quote`, works without logging in): `GET /api/quotes/estimate`, shows the monthly and annual premium and the rating factors.
 * **Claims** (`/claims`): lists `GET /api/claims?customerId=` and files claims against one of the customer's policies with `POST /api/claims`, then shows the decision.
-* **Billing** (`/billing`): lists `GET /api/invoices?customerId=` and pays open invoices with `POST /api/payments` (`method: "card"`).
+* **Billing** (`/billing`): lists `GET /api/invoices?customerId=` with their due date and status, and pays open or overdue
+  invoices with `POST /api/payments` (`method: "card"`). Autopay invoices show "Autopay" and no Pay button until a failed
+  collection makes them overdue.
 
 Failed calls show a friendly error message.
 

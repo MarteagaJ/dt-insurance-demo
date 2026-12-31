@@ -6,6 +6,6 @@ fetch bizevents
 | summarize {firstSeen = takeMin(timestamp), began = countIf(event.type == "lakeside-mutual.quote-to-policy.quote-requested") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{quoteRequestId}
 | filter began == true and failed == false and furthestStep < 4
 | fieldsAdd age = now() - firstSeen
-| filter age > duration(10, unit:"m")
+| filter (furthestStep == 1 and age > duration(5, unit:"m")) or (furthestStep == 2 and age > duration(65, unit:"m")) or (furthestStep == 3 and age > duration(5, unit:"m"))
 | summarize stuck = count(), by:{furthestStepName}
 | sort stuck desc

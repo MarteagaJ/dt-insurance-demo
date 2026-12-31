@@ -1,7 +1,7 @@
 {
   "dataType": "logs",
   "description": "[lakeside-mutual] Premium collection step log lines to the business event pipeline",
-  "matcher": "k8s.namespace.name == \"lakeside-mutual\" and dt.openpipeline.source == \"oneagent\" and k8s.container.name == \"billing-service\" and (matchesPhrase(content, \"invoice created\") or matchesPhrase(content, \"payment completed\") or matchesPhrase(content, \"payment failed at the payment gateway\"))",
+  "matcher": "k8s.namespace.name == \"lakeside-mutual\" and dt.openpipeline.source == \"oneagent\" and k8s.container.name == \"billing-service\" and (matchesPhrase(content, \"invoice created\") or matchesPhrase(content, \"payment completed\") or matchesPhrase(content, \"payment failed at the payment gateway\") or matchesPhrase(content, \"payment reminder sent\") or matchesPhrase(content, \"cover suspended for an unpaid invoice\"))",
   "pipelineId": "<objectId of capture/pipeline-logs.json>",
   "position": "appended last"
 }

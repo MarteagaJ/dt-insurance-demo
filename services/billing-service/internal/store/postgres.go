@@ -56,6 +56,13 @@ var schema = []string{
 		paid_at     TIMESTAMPTZ NULL
 	)`,
 	`CREATE INDEX IF NOT EXISTS idx_invoices_customer_created ON invoices (customer_id, created_at DESC)`,
+	// Invoice lifecycle (due date, autopay collection, reminder, suspension), added to existing tables in place.
+	`ALTER TABLE invoices ADD COLUMN IF NOT EXISTS due_at TIMESTAMPTZ NULL`,
+	`ALTER TABLE invoices ADD COLUMN IF NOT EXISTS collection_method TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE invoices ADD COLUMN IF NOT EXISTS collection_attempts INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE invoices ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ NULL`,
+	`ALTER TABLE invoices ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ NULL`,
+	`CREATE INDEX IF NOT EXISTS idx_invoices_status_due ON invoices (status, due_at) WHERE due_at IS NOT NULL`,
 	`CREATE TABLE IF NOT EXISTS payments (
 		id                     TEXT PRIMARY KEY,
 		invoice_id             TEXT NOT NULL DEFAULT '',
@@ -157,18 +164,26 @@ func (s *Postgres) Close()                         { s.pool.Close() }
 
 func (s *Postgres) CreateInvoice(ctx context.Context, inv *Invoice) error {
 	_, err := s.pool.Exec(ctx,
-		`INSERT INTO invoices (id, customer_id, policy_id, amount, currency, status, created_at, paid_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		inv.ID, inv.CustomerID, inv.PolicyID, inv.Amount, inv.Currency, inv.Status, inv.CreatedAt, inv.PaidAt)
+		`INSERT INTO invoices (id, customer_id, policy_id, amount, currency, status, created_at, paid_at,
+		                       due_at, collection_method, collection_attempts, reminded_at, suspended_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+		inv.ID, inv.CustomerID, inv.PolicyID, inv.Amount, inv.Currency, inv.Status, inv.CreatedAt, inv.PaidAt,
+		inv.DueAt, inv.CollectionMethod, inv.CollectionAttempts, inv.RemindedAt, inv.SuspendedAt)
 	return err
 }
 
-const invoiceColumns = `id, customer_id, policy_id, amount, currency, status, created_at, paid_at`
+const invoiceColumns = `id, customer_id, policy_id, amount, currency, status, created_at, paid_at,
+	due_at, collection_method, collection_attempts, reminded_at, suspended_at`
+
+func scanInvoice(row pgx.Row, inv *Invoice) error {
+	return row.Scan(&inv.ID, &inv.CustomerID, &inv.PolicyID, &inv.Amount, &inv.Currency, &inv.Status,
+		&inv.CreatedAt, &inv.PaidAt, &inv.DueAt, &inv.CollectionMethod, &inv.CollectionAttempts,
+		&inv.RemindedAt, &inv.SuspendedAt)
+}
 
 func (s *Postgres) GetInvoice(ctx context.Context, id string) (*Invoice, error) {
 	var inv Invoice
-	err := s.pool.QueryRow(ctx, `SELECT `+invoiceColumns+` FROM invoices WHERE id = $1`, id).
-		Scan(&inv.ID, &inv.CustomerID, &inv.PolicyID, &inv.Amount, &inv.Currency, &inv.Status, &inv.CreatedAt, &inv.PaidAt)
+	err := scanInvoice(s.pool.QueryRow(ctx, `SELECT `+invoiceColumns+` FROM invoices WHERE id = $1`, id), &inv)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -194,11 +209,15 @@ func (s *Postgres) ListInvoices(ctx context.Context, customerID string) ([]Invoi
 	if err != nil {
 		return nil, err
 	}
+	return collectInvoices(rows)
+}
+
+func collectInvoices(rows pgx.Rows) ([]Invoice, error) {
 	defer rows.Close()
 	out := []Invoice{}
 	for rows.Next() {
 		var inv Invoice
-		if err := rows.Scan(&inv.ID, &inv.CustomerID, &inv.PolicyID, &inv.Amount, &inv.Currency, &inv.Status, &inv.CreatedAt, &inv.PaidAt); err != nil {
+		if err := scanInvoice(rows, &inv); err != nil {
 			return nil, err
 		}
 		out = append(out, inv)
@@ -206,8 +225,53 @@ func (s *Postgres) ListInvoices(ctx context.Context, customerID string) ([]Invoi
 	return out, rows.Err()
 }
 
-func (s *Postgres) MarkInvoicePaid(ctx context.Context, id string, paidAt time.Time) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE invoices SET status = $2, paid_at = $3 WHERE id = $1`, id, InvoicePaid, paidAt)
+// conditional reports whether an UPDATE ... WHERE id = $1 AND status ... hit a
+// row; when it did not, it tells a missing invoice (ErrNotFound) from one in
+// another status (false, nil).
+func (s *Postgres) conditional(ctx context.Context, id string, rowsAffected int64) (bool, error) {
+	if rowsAffected > 0 {
+		return true, nil
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM invoices WHERE id = $1)`, id).Scan(&exists); err != nil {
+		return false, err
+	}
+	if !exists {
+		return false, ErrNotFound
+	}
+	return false, nil
+}
+
+func (s *Postgres) MarkInvoicePaid(ctx context.Context, id string, paidAt time.Time, from ...string) (bool, error) {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE invoices SET status = $2, paid_at = $3 WHERE id = $1 AND status = ANY($4)`,
+		id, InvoicePaid, paidAt, from)
+	if err != nil {
+		return false, err
+	}
+	return s.conditional(ctx, id, tag.RowsAffected())
+}
+
+func (s *Postgres) Transition(ctx context.Context, id, from, to string, at time.Time) (bool, error) {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE invoices SET status = $3,
+		        reminded_at  = CASE WHEN $3 = 'overdue'   THEN $4 ELSE reminded_at END,
+		        suspended_at = CASE WHEN $3 = 'suspended' THEN $4 ELSE suspended_at END
+		  WHERE id = $1 AND status = $2`,
+		id, from, to, at)
+	if err != nil {
+		return false, err
+	}
+	return s.conditional(ctx, id, tag.RowsAffected())
+}
+
+func (s *Postgres) RecordCollectionFailure(ctx context.Context, id, to string, at time.Time) error {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE invoices SET collection_attempts = collection_attempts + 1,
+		        status      = CASE WHEN status = 'collecting' THEN $2 ELSE status END,
+		        reminded_at = CASE WHEN status = 'collecting' AND $2 = 'overdue' THEN $3 ELSE reminded_at END
+		  WHERE id = $1`,
+		id, to, at)
 	if err != nil {
 		return err
 	}
@@ -215,6 +279,36 @@ func (s *Postgres) MarkInvoicePaid(ctx context.Context, id string, paidAt time.T
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (s *Postgres) dueInvoices(ctx context.Context, where string, args ...any) ([]Invoice, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT `+invoiceColumns+` FROM invoices WHERE due_at IS NOT NULL AND `+where+` ORDER BY due_at LIMIT `+
+			fmt.Sprintf("$%d", len(args)), args...)
+	if err != nil {
+		return nil, err
+	}
+	return collectInvoices(rows)
+}
+
+func (s *Postgres) DueForCollection(ctx context.Context, now time.Time, limit int) ([]Invoice, error) {
+	return s.dueInvoices(ctx, `status = 'open' AND collection_method = 'autopay' AND due_at <= $1`, now, limit)
+}
+
+func (s *Postgres) DueForReminder(ctx context.Context, now time.Time, limit int) ([]Invoice, error) {
+	return s.dueInvoices(ctx, `status = 'open' AND collection_method = 'manual' AND due_at < $1`, now, limit)
+}
+
+func (s *Postgres) DueForSuspension(ctx context.Context, cutoff time.Time, limit int) ([]Invoice, error) {
+	return s.dueInvoices(ctx, `status = 'overdue' AND due_at < $1`, cutoff, limit)
+}
+
+func (s *Postgres) ReleaseCollecting(ctx context.Context) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE invoices SET status = 'open' WHERE status = 'collecting'`)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 func (s *Postgres) SavePayment(ctx context.Context, p *Payment) error {

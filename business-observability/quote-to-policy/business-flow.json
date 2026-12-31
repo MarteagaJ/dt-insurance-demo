@@ -17,10 +17,12 @@
       "provider": "lakeside-mutual.quote-to-policy"
     },
     "priority": "high",
-    "bizeventBuckets": [],
+    "bizeventBuckets": [
+      "default_bizevents"
+    ],
     "isSmartscapeTopologyEnabled": true,
     "monitoringFrequencyInHours": 1,
-    "monitoringTimeframeInHours": 1,
+    "monitoringTimeframeInHours": 4,
     "isDefaultQueryLimitIgnored": false,
     "steps": [
       {

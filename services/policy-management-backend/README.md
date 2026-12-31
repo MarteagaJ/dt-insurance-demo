@@ -92,11 +92,12 @@ The application is configured to connect to the Spring Boot Admin on startup. Se
 | `LAKESIDE_POLICIES_LISTLIMIT` | `200` | `GET /customers/{id}/policies` returns only the newest N (same reason; `?limit=0` returns all) |
 | `QUOTE_SERVICE_URL` | `http://localhost:8210` | quote-rating-service (`POST /api/quotes/rate`) |
 | `BILLING_SERVICE_URL` | `http://localhost:8240` | billing-service (`POST /api/invoices`) |
+| `QUOTE_VALIDITY_MINUTES` | `60` | How long an automatic quote stays valid (stands for the usual 30 days; expired quotes are checked every minute) |
 
 **Automated quote flow**: 1-3 s after an insurance quote request arrives over ActiveMQ, the backend asks the quote-rating-service
 for a premium (insurance type mapped to `auto`/`home`/`life`, the deductible and a product-specific coverage) and responds through
 the same code path as the underwriter UI (`PATCH /insurance-quote-requests/{id}` with `QUOTE_RECEIVED`, the monthly premium,
-the coverage as policy limit and a 30-day expiration). If the rating service fails, a locally computed premium is used (WARN log).
+the coverage as policy limit and an expiration `QUOTE_VALIDITY_MINUTES` later). If the rating service fails, a locally computed premium is used (WARN log).
 The customer still accepts or rejects the quote in the self-service backend; once a policy is created (by acceptance or by
 `POST /policies`), the first monthly premium invoice is opened asynchronously in billing-service (failures are only logged).
 

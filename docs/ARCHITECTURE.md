@@ -107,15 +107,22 @@ Every service exposes a health endpoint: Spring services use `/actuator/health`,
 
 1. **Instant estimate**: portal → `GET /api/quotes/estimate?product=auto&age=35&postalCode=8640` → quote-rating-service. This is the highest-volume path.
 2. **Quote to policy** (upstream flow, now automated): portal → self-service backend `POST /insurance-quote-requests` → ActiveMQ →
-   policy-management-backend. When `AUTO_QUOTE_RESPONSE=true` it calls `POST {QUOTE_SERVICE_URL}/api/quotes/rate` and replies with the premium →
-   customer accepts → policy created → `policy-created-event` → risk-management-server, and policy-management-backend calls
-   `POST {BILLING_SERVICE_URL}/api/invoices` to open the first premium invoice.
+   policy-management-backend. When `AUTO_QUOTE_RESPONSE=true` it calls `POST {QUOTE_SERVICE_URL}/api/quotes/rate` and replies with the premium
+   and an expiry `QUOTE_VALIDITY_MINUTES` (60) later → the customer decides on a later visit (the load generator: 65% accept, 15% decline,
+   median 8 minutes after the request; the other 20% never come back and the quote expires) → policy created → `policy-created-event` →
+   risk-management-server, and policy-management-backend calls `POST {BILLING_SERVICE_URL}/api/invoices` to open the first premium invoice.
+   Time is compressed like in flow 3: 60 minutes stand for the usual 30-day quote validity.
 3. **Claim**: portal → `POST /api/claims` → claims-service → `GET {POLICYMANAGEMENT_BASEURL}/policies/{policyId}` (verifies the policy) →
    `POST {FRAUD_SERVICE_URL}/api/fraud/score` → stores the claim and decides: auto-approved if the fraud score is below
    `FRAUD_APPROVAL_THRESHOLD` (0.7) and the amount is at most 5,000, otherwise referred to a simulated adjuster (decides after 20 to 90
    minutes) or rejected. Approved claims are paid in the next payment run (every 15 minutes): claims-service's background task calls
    `POST {BILLING_SERVICE_URL}/api/payouts` → payment-gateway-mock.
-4. **Premium payment**: portal → `POST /api/payments` → billing-service → `POST {PAYMENT_GATEWAY_URL}/v1/charges`.
+4. **Premium payment**: each invoice is due `INVOICE_DUE_SECONDS` (900, standing for 30 days) after it is issued and is paid by
+   autopay (`AUTOPAY_SHARE`, 60%) or by the customer. billing-service charges due autopay invoices in a collection run every
+   `COLLECTION_RUN_INTERVAL_SECONDS` (300) on the clock, retrying a failed charge in the next run (3 attempts). Customers pay the others
+   through portal → `POST /api/payments` → billing-service → `POST {PAYMENT_GATEWAY_URL}/v1/charges` (the load generator: most before the
+   due date, some after the reminder, 5% never). An unpaid manual invoice past its due date, or an autopay invoice whose last attempt
+   failed, is marked overdue (reminder); `GRACE_PERIOD_SECONDS` (900) after the due date the cover is suspended.
 
 ### New-service API summary
 
@@ -124,7 +131,7 @@ Every service exposes a health endpoint: Spring services use `/actuator/health`,
 | quote-rating-service | `GET /api/quotes/estimate?product&age&postalCode&coverage`, `POST /api/quotes/rate` `{customerId?, product (auto|home|life|health), insuranceType?, coverageAmount, deductible, age?, postalCode?}` → `{quoteId, product, monthlyPremium, annualPremium, currency, riskScore, factors[]}`, `GET /health` |
 | claims-service | `POST /api/claims` `{customerId, policyId, claimType: auto|home|life|health, amount, description, incidentDate}`, `GET /api/claims/{id}`, `GET /api/claims?customerId=`, `GET /health` |
 | fraud-detection-service | `POST /api/fraud/score` `{claimId, customerId, policyId, claimType, amount, description}` → `{claimId, score (0-1), decision: approve|review|reject, reasons[]}`, `GET /health` |
-| billing-service | `POST /api/invoices` `{customerId, policyId, amount, currency}`, `GET /api/invoices?customerId=`, `POST /api/payments` `{invoiceId?, customerId, amount, method: card|ach}`, `POST /api/payouts` `{claimId, customerId, amount}`, `GET /health` |
+| billing-service | `POST /api/invoices` `{customerId, policyId, amount, currency}` → invoice with `dueDate` and `collectionMethod` (autopay|manual), `GET /api/invoices?customerId=`, `POST /api/payments` `{invoiceId?, customerId, amount, method: card|ach}`, `POST /api/payouts` `{claimId, customerId, amount}`, `GET /health` |
 | payment-gateway-mock | `POST /v1/charges`, `POST /v1/payouts` → `{id, status: succeeded|failed}`, `GET /health` |
 
 ## 5. Feature flags and problem patterns

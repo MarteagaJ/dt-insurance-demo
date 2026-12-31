@@ -36,11 +36,12 @@ const defaultCurrency = "CHF"
 // server sends no business events itself: Dynatrace captures them from the
 // structured log lines and spans below (docs/ARCHITECTURE.md §6.5).
 type server struct {
-	store   store.Store
-	gateway *gateway.Client
-	flags   *flags.Client
-	metrics *billingMetrics
-	logger  *slog.Logger
+	store     store.Store
+	gateway   *gateway.Client
+	flags     *flags.Client
+	metrics   *billingMetrics
+	logger    *slog.Logger
+	lifecycle lifecycleConfig
 }
 
 func (s *server) routes() http.Handler {
@@ -92,14 +93,18 @@ func (s *server) createInvoice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "amount must be a positive number")
 		return
 	}
+	now := time.Now().UTC()
+	due := now.Add(s.lifecycle.DueAfter)
 	inv := &store.Invoice{
-		ID:         newID("inv"),
-		CustomerID: req.CustomerID,
-		PolicyID:   strings.TrimSpace(req.PolicyID),
-		Amount:     roundCents(req.Amount),
-		Currency:   currencyOrDefault(req.Currency),
-		Status:     store.InvoiceOpen,
-		CreatedAt:  time.Now().UTC(),
+		ID:               newID("inv"),
+		CustomerID:       req.CustomerID,
+		PolicyID:         strings.TrimSpace(req.PolicyID),
+		Amount:           roundCents(req.Amount),
+		Currency:         currencyOrDefault(req.Currency),
+		Status:           store.InvoiceOpen,
+		CreatedAt:        now,
+		DueAt:            &due,
+		CollectionMethod: s.lifecycle.pickCollectionMethod(),
 	}
 	if err := s.store.CreateInvoice(ctx, inv); err != nil {
 		s.internalError(ctx, w, "create invoice", err)
@@ -111,7 +116,8 @@ func (s *server) createInvoice(w http.ResponseWriter, r *http.Request) {
 	)
 	s.logger.InfoContext(ctx, "invoice created",
 		"invoice.id", inv.ID, "customer.id", inv.CustomerID, "policy.id", inv.PolicyID,
-		"amount", inv.Amount, "currency", inv.Currency)
+		"amount", inv.Amount, "currency", inv.Currency, "invoice.due_at", due.Format(time.RFC3339),
+		"invoice.collection_method", inv.CollectionMethod)
 	writeJSON(w, http.StatusCreated, inv)
 }
 
@@ -167,8 +173,15 @@ func (s *server) createPayment(w http.ResponseWriter, r *http.Request) {
 			s.internalError(ctx, w, "load invoice", err)
 			return
 		}
-		if inv.Status == store.InvoicePaid {
+		switch inv.Status {
+		case store.InvoicePaid:
 			writeError(w, http.StatusConflict, "invoice "+invoiceID+" is already paid")
+			return
+		case store.InvoiceCollecting:
+			writeError(w, http.StatusConflict, "invoice "+invoiceID+" is being collected by autopay")
+			return
+		case store.InvoiceSuspended:
+			writeError(w, http.StatusConflict, "invoice "+invoiceID+" is past its grace period and the cover is suspended")
 			return
 		}
 		invoice = inv
@@ -207,26 +220,7 @@ func (s *server) createPayment(w http.ResponseWriter, r *http.Request) {
 		Method:     method,
 		CreatedAt:  time.Now().UTC(),
 	}
-
-	resp, gwErr := s.gateway.Charge(ctx, gateway.Request{
-		Amount:     amount,
-		Currency:   currency,
-		Method:     method,
-		CustomerID: customerID,
-		Reference:  payment.ID,
-	})
-	if gwErr != nil {
-		payment.Status = store.StatusFailed
-		s.metrics.payments.Add(ctx, 1, metric.WithAttributes(
-			attribute.String("method", method), attribute.String("status", store.StatusFailed)))
-		span.RecordError(gwErr)
-		span.SetStatus(codes.Error, "payment gateway charge failed")
-		if err := s.store.SavePayment(ctx, payment); err != nil {
-			s.logger.ErrorContext(ctx, "could not store failed payment", "payment.id", payment.ID, "error", err.Error())
-		}
-		s.logger.ErrorContext(ctx, "payment failed at the payment gateway",
-			"payment.id", payment.ID, "invoice.id", invoiceID, "customer.id", customerID, "amount", amount,
-			"currency", currency, "method", method, "payment.status", payment.Status, "error", gwErr.Error())
+	if gwErr := s.charge(ctx, payment, invoice, "customer", 0); gwErr != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{
 			"error":     "payment gateway failure",
 			"detail":    gwErr.Error(),
@@ -234,6 +228,43 @@ func (s *server) createPayment(w http.ResponseWriter, r *http.Request) {
 			"status":    store.StatusFailed,
 		})
 		return
+	}
+	writeJSON(w, http.StatusCreated, payment)
+}
+
+// charge takes a premium payment through the payment gateway, stores it, marks
+// the invoice paid and logs the outcome. channel is "customer" for payments the
+// customer makes and "autopay" for collection runs (attempt counts from 1).
+// The log lines are business event sources: "payment completed" and "payment
+// failed at the payment gateway" (business-observability/premium-collection).
+func (s *server) charge(ctx context.Context, payment *store.Payment, invoice *store.Invoice, channel string, attempt int) error {
+	span := trace.SpanFromContext(ctx)
+	collection := ""
+	if invoice != nil {
+		collection = invoice.CollectionMethod
+	}
+	resp, gwErr := s.gateway.Charge(ctx, gateway.Request{
+		Amount:     payment.Amount,
+		Currency:   payment.Currency,
+		Method:     payment.Method,
+		CustomerID: payment.CustomerID,
+		Reference:  payment.ID,
+	})
+	if gwErr != nil {
+		payment.Status = store.StatusFailed
+		s.metrics.payments.Add(ctx, 1, metric.WithAttributes(
+			attribute.String("method", payment.Method), attribute.String("status", store.StatusFailed)))
+		span.RecordError(gwErr)
+		span.SetStatus(codes.Error, "payment gateway charge failed")
+		if err := s.store.SavePayment(ctx, payment); err != nil {
+			s.logger.ErrorContext(ctx, "could not store failed payment", "payment.id", payment.ID, "error", err.Error())
+		}
+		s.logger.ErrorContext(ctx, "payment failed at the payment gateway",
+			"payment.id", payment.ID, "invoice.id", payment.InvoiceID, "customer.id", payment.CustomerID,
+			"amount", payment.Amount, "currency", payment.Currency, "method", payment.Method,
+			"payment.status", payment.Status, "payment.channel", channel, "invoice.collection_method", collection,
+			"collection.attempt", attempt, "error", gwErr.Error())
+		return gwErr
 	}
 
 	payment.Status = store.StatusSucceeded
@@ -244,22 +275,29 @@ func (s *server) createPayment(w http.ResponseWriter, r *http.Request) {
 		span.RecordError(err)
 	}
 	if invoice != nil {
-		if err := s.store.MarkInvoicePaid(ctx, invoice.ID, payment.CreatedAt); err != nil {
-			s.logger.ErrorContext(ctx, "could not mark invoice paid", "invoice.id", invoice.ID, "error", err.Error())
-			span.RecordError(err)
+		ok, err := s.store.MarkInvoicePaid(ctx, invoice.ID, payment.CreatedAt,
+			store.InvoiceOpen, store.InvoiceOverdue, store.InvoiceCollecting)
+		if err != nil || !ok {
+			msg := "invoice was settled or suspended meanwhile"
+			if err != nil {
+				msg = err.Error()
+			}
+			s.logger.ErrorContext(ctx, "could not mark invoice paid", "invoice.id", invoice.ID, "error", msg)
+			span.RecordError(errors.New(msg))
 		}
 	}
 
 	s.metrics.payments.Add(ctx, 1, metric.WithAttributes(
-		attribute.String("method", method), attribute.String("status", store.StatusSucceeded)))
-	s.metrics.paymentAmount.Record(ctx, amount, metric.WithAttributes(
-		attribute.String("method", method), attribute.String("currency", currency)))
+		attribute.String("method", payment.Method), attribute.String("status", store.StatusSucceeded)))
+	s.metrics.paymentAmount.Record(ctx, payment.Amount, metric.WithAttributes(
+		attribute.String("method", payment.Method), attribute.String("currency", payment.Currency)))
 
 	s.logger.InfoContext(ctx, "payment completed",
-		"payment.id", payment.ID, "invoice.id", invoiceID, "customer.id", customerID,
-		"amount", amount, "currency", currency, "method", method, "payment.status", payment.Status,
-		"gateway.transaction.id", payment.GatewayTransactionID)
-	writeJSON(w, http.StatusCreated, payment)
+		"payment.id", payment.ID, "invoice.id", payment.InvoiceID, "customer.id", payment.CustomerID,
+		"amount", payment.Amount, "currency", payment.Currency, "method", payment.Method,
+		"payment.status", payment.Status, "payment.channel", channel, "invoice.collection_method", collection,
+		"collection.attempt", attempt, "gateway.transaction.id", payment.GatewayTransactionID)
+	return nil
 }
 
 type createPayoutRequest struct {

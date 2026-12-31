@@ -7,7 +7,7 @@
     "tiles": {
       "0": {
         "type": "markdown",
-        "content": "# Premium collection\nPremium invoices issued when policies are created, and the customer payments that settle them.\n\n**One instance =** one `invoiceId` &nbsp;|&nbsp; **Target completion:** 80% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.premium-collection`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
+        "content": "# Premium collection\nPremium invoices issued when policies are created, due 15 minutes later (the demo's stand-in for 30 days). Autopay invoices are charged in collection runs every 5 minutes from the due date; customers pay the others themselves. Unpaid invoices get a reminder at the due date and the cover is suspended 15 minutes later.\n\n**One instance =** one `invoiceId` &nbsp;|&nbsp; **Target completion:** 80% &nbsp;|&nbsp; Business events under provider `lakeside-mutual.premium-collection`, captured by Dynatrace from the services' logs and spans (no code-sent events). Instances that started near the end of the timeframe may not have finished yet, so short timeframes read low."
       },
       "1": {
         "type": "data",
@@ -27,7 +27,7 @@
       "2": {
         "type": "data",
         "title": "Completion rate",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\"})\n| filter isNotNull(invoiceId)\n| summarize {began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.premium-collection.payment-completed\") > 0}, by:{invoiceId}\n| filter began == true\n| summarize {started = count(), completed = countIf(reachedEnd == true)}\n| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)\n| fields completionRate",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-reminder\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.premium-collection.cover-suspended\"})\n| filter isNotNull(invoiceId)\n| summarize {began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.premium-collection.payment-completed\") > 0}, by:{invoiceId}\n| filter began == true\n| summarize {started = count(), completed = countIf(reachedEnd == true)}\n| fieldsAdd completionRate = if(started > 0, 100.0 * completed / started, else: 0.0)\n| fields completionRate",
         "visualization": "singleValue",
         "visualizationSettings": {
           "singleValue": {
@@ -48,7 +48,7 @@
                   "color": {
                     "Default": "var(--dt-colors-charts-status-critical-default, #c62239)"
                   },
-                  "comparator": "\u2265",
+                  "comparator": "≥",
                   "label": "CRITICAL",
                   "value": 0
                 },
@@ -57,7 +57,7 @@
                   "color": {
                     "Default": "var(--dt-colors-charts-status-warning-default, #eea53c)"
                   },
-                  "comparator": "\u2265",
+                  "comparator": "≥",
                   "label": "WARN",
                   "value": 60
                 },
@@ -66,7 +66,7 @@
                   "color": {
                     "Default": "var(--dt-colors-charts-status-ideal-default, #2f6862)"
                   },
-                  "comparator": "\u2265",
+                  "comparator": "≥",
                   "label": "OK",
                   "value": 80
                 }
@@ -115,8 +115,8 @@
       },
       "4": {
         "type": "data",
-        "title": "Failed instances",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.payment-failed\"})\n| summarize failures = countDistinctExact(invoiceId)",
+        "title": "Failed instances (payment failures or cover suspended)",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.premium-collection.cover-suspended\"})\n| summarize failures = countDistinctExact(invoiceId)",
         "visualization": "singleValue",
         "visualizationSettings": {
           "singleValue": {
@@ -131,7 +131,7 @@
       "5": {
         "type": "data",
         "title": "Funnel by step",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-completed\"})\n| filter isNotNull(invoiceId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", 1, else: 2), stepName = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", \"1. Invoice issued\", else: \"2. Payment completed\")\n| summarize instances = countDistinctExact(invoiceId), by:{stepOrder, stepName}\n| sort stepOrder asc\n| fields stepName, instances",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-reminder\", \"lakeside-mutual.premium-collection.payment-completed\"})\n| filter isNotNull(invoiceId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", 1, else: if(event.type == \"lakeside-mutual.premium-collection.payment-reminder\", 2, else: if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", 3, else: 0))), stepName = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", \"1. Invoice issued\", else: if(event.type == \"lakeside-mutual.premium-collection.payment-reminder\", \"2. Payment reminder (overdue)\", else: if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", \"3. Payment completed\", else: \"\"))), isFailure = event.type == \"lakeside-mutual.premium-collection.cover-suspended\"\n| summarize instances = countDistinctExact(invoiceId), by:{stepOrder, stepName}\n| sort stepOrder asc\n| fields stepName, instances",
         "visualization": "categoricalBarChart",
         "visualizationSettings": {
           "chartSettings": {
@@ -168,16 +168,16 @@
       },
       "7": {
         "type": "data",
-        "title": "Cycle time (completed instances)",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\"})\n| filter isNotNull(invoiceId)\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.premium-collection.payment-completed\") > 0}, by:{invoiceId}\n| filter began == true and reachedEnd == true\n| fieldsAdd cycleTime = lastSeen - firstSeen\n| summarize {p50 = percentile(cycleTime, 50), p90 = percentile(cycleTime, 90)}",
+        "title": "Cycle time by collection method (paid invoices)",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-reminder\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.premium-collection.cover-suspended\"})\n| filter isNotNull(invoiceId)\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.premium-collection.payment-completed\") > 0, reminded = countIf(event.type == \"lakeside-mutual.premium-collection.payment-reminder\") > 0, method = takeFirst(collectionMethod)}, by:{invoiceId}\n| filter began == true and reachedEnd == true\n| fieldsAdd cycleTime = lastSeen - firstSeen, path = if(reminded == true, concat(coalesce(method, \"unknown\"), \", after a reminder\"), else: coalesce(method, \"unknown\"))\n| summarize {invoices = count(), p50 = percentile(cycleTime, 50), p90 = percentile(cycleTime, 90)}, by:{path}\n| sort path asc",
         "visualization": "table",
         "visualizationSettings": {},
         "querySettings": {}
       },
       "8": {
         "type": "data",
-        "title": "Stuck in flight (over 24 hours)",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\"})\n| filter isNotNull(invoiceId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", 1, else: 2), stepName = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", \"1. Invoice issued\", else: \"2. Payment completed\"), isFailure = in(event.type, {\"lakeside-mutual.premium-collection.payment-failed\"})\n| summarize {firstSeen = takeMin(timestamp), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{invoiceId}\n| filter began == true and failed == false and furthestStep < 2\n| fieldsAdd age = now() - firstSeen\n| filter age > duration(24, unit:\"h\")\n| summarize stuck = count(), by:{furthestStepName}\n| sort stuck desc",
+        "title": "Stuck past the expected wait",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-reminder\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.premium-collection.cover-suspended\"})\n| filter isNotNull(invoiceId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", 1, else: if(event.type == \"lakeside-mutual.premium-collection.payment-reminder\", 2, else: if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", 3, else: 0))), stepName = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", \"1. Invoice issued\", else: if(event.type == \"lakeside-mutual.premium-collection.payment-reminder\", \"2. Payment reminder (overdue)\", else: if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", \"3. Payment completed\", else: \"\"))), isFailure = event.type == \"lakeside-mutual.premium-collection.cover-suspended\"\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{invoiceId}\n| filter began == true and failed == false and furthestStep < 3\n| fieldsAdd age = now() - firstSeen\n| filter (furthestStep == 1 and age > duration(22, unit:\"m\")) or (furthestStep == 2 and age > duration(32, unit:\"m\"))\n| summarize stuck = count(), by:{furthestStepName}\n| sort stuck desc",
         "visualization": "categoricalBarChart",
         "visualizationSettings": {
           "chartSettings": {
@@ -199,16 +199,16 @@
       },
       "9": {
         "type": "data",
-        "title": "Failures by outcome and reason",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.payment-failed\"})\n| fieldsAdd outcome = splitString(event.type, \".\")[-1], reason = coalesce(error, \"unspecified\")\n| summarize failures = countDistinctExact(invoiceId), by:{outcome, reason}\n| sort failures desc\n| limit 20",
+        "title": "Failures and reminders by reason",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.premium-collection.payment-reminder\", \"lakeside-mutual.premium-collection.cover-suspended\"})\n| fieldsAdd outcome = splitString(event.type, \".\")[-1], reason = coalesce(error, reminderReason, if(event.type == \"lakeside-mutual.premium-collection.cover-suspended\", \"not paid within the grace period\"), \"unspecified\")\n| summarize invoices = countDistinctExact(invoiceId), by:{outcome, reason}\n| sort invoices desc\n| limit 20",
         "visualization": "table",
         "visualizationSettings": {},
         "querySettings": {}
       },
       "10": {
         "type": "data",
-        "title": "By payment method",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\"})\n| filter isNotNull(invoiceId)\n| summarize {segment = takeFirst(paymentMethod), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.premium-collection.payment-completed\") > 0, kpiPerInstance = takeFirst(toDouble(if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", paymentAmount)))}, by:{invoiceId}\n| filter began == true and isNotNull(segment)\n| summarize {instances = count(), completed = countIf(reachedEnd == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}\n| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)\n| sort kpiTotal desc\n| limit 25",
+        "title": "By collection method",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-reminder\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.premium-collection.cover-suspended\"})\n| filter isNotNull(invoiceId)\n| summarize {segment = takeFirst(collectionMethod), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, reachedEnd = countIf(event.type == \"lakeside-mutual.premium-collection.payment-completed\") > 0, suspended = countIf(event.type == \"lakeside-mutual.premium-collection.cover-suspended\") > 0, kpiPerInstance = takeFirst(toDouble(if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", paymentAmount)))}, by:{invoiceId}\n| filter began == true and isNotNull(segment)\n| summarize {instances = count(), completed = countIf(reachedEnd == true), suspended = countIf(suspended == true), kpiTotal = sum(kpiPerInstance)}, by:{segment}\n| fieldsAdd completionRate = if(instances > 0, 100.0 * completed / instances, else: 0.0)\n| sort kpiTotal desc\n| limit 25",
         "visualization": "table",
         "visualizationSettings": {},
         "querySettings": {}
@@ -216,7 +216,7 @@
       "11": {
         "type": "data",
         "title": "Oldest in-flight instances",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\"})\n| filter isNotNull(invoiceId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", 1, else: 2), stepName = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", \"1. Invoice issued\", else: \"2. Payment completed\"), isFailure = in(event.type, {\"lakeside-mutual.premium-collection.payment-failed\"})\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{invoiceId}\n| filter began == true and failed == false and furthestStep < 2\n| fieldsAdd age = now() - firstSeen\n| sort age desc\n| limit 50\n| fields invoiceId, furthestStepName, firstSeen, lastSeen, age",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.premium-collection\"\n| filter in(event.type, {\"lakeside-mutual.premium-collection.invoice-issued\", \"lakeside-mutual.premium-collection.payment-reminder\", \"lakeside-mutual.premium-collection.payment-completed\", \"lakeside-mutual.premium-collection.payment-failed\", \"lakeside-mutual.premium-collection.cover-suspended\"})\n| filter isNotNull(invoiceId)\n| fieldsAdd stepOrder = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", 1, else: if(event.type == \"lakeside-mutual.premium-collection.payment-reminder\", 2, else: if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", 3, else: 0))), stepName = if(event.type == \"lakeside-mutual.premium-collection.invoice-issued\", \"1. Invoice issued\", else: if(event.type == \"lakeside-mutual.premium-collection.payment-reminder\", \"2. Payment reminder (overdue)\", else: if(event.type == \"lakeside-mutual.premium-collection.payment-completed\", \"3. Payment completed\", else: \"\"))), isFailure = event.type == \"lakeside-mutual.premium-collection.cover-suspended\"\n| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == \"lakeside-mutual.premium-collection.invoice-issued\") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{invoiceId}\n| filter began == true and failed == false and furthestStep < 3\n| fieldsAdd age = now() - firstSeen\n| sort age desc\n| limit 50\n| fields invoiceId, furthestStepName, firstSeen, lastSeen, age",
         "visualization": "table",
         "visualizationSettings": {},
         "querySettings": {}

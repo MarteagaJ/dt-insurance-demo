@@ -3,7 +3,7 @@
   "scope": "environment",
   "value": {
     "name": "[lakeside-mutual] Premium collection",
-    "description": "Premium invoices issued for new policies through to the customer's payment.",
+    "description": "Premium invoices issued for new policies through autopay collection or the customer's payment, with reminders and cover suspension for unpaid invoices.",
     "analysisType": "fulfillment",
     "analysisCustomLabel": "Invoices paid",
     "analysisUnit": "invoices",
@@ -17,10 +17,12 @@
       "provider": "lakeside-mutual.premium-collection"
     },
     "priority": "high",
-    "bizeventBuckets": [],
+    "bizeventBuckets": [
+      "default_bizevents"
+    ],
     "isSmartscapeTopologyEnabled": true,
     "monitoringFrequencyInHours": 1,
-    "monitoringTimeframeInHours": 1,
+    "monitoringTimeframeInHours": 4,
     "isDefaultQueryLimitIgnored": false,
     "steps": [
       {
@@ -52,6 +54,13 @@
           {
             "id": "provider:lakeside-mutual.premium-collection-event:lakeside-mutual.premium-collection.payment-failed",
             "name": "lakeside-mutual.premium-collection.payment-failed",
+            "provider": "lakeside-mutual.premium-collection",
+            "isError": true,
+            "isDisabled": false
+          },
+          {
+            "id": "provider:lakeside-mutual.premium-collection-event:lakeside-mutual.premium-collection.cover-suspended",
+            "name": "lakeside-mutual.premium-collection.cover-suspended",
             "provider": "lakeside-mutual.premium-collection",
             "isError": true,
             "isDisabled": false

@@ -178,12 +178,15 @@ Set `DT_ENV_URL` and `DT_API_TOKEN` (or `OTEL_COLLECTOR_ENDPOINT`) and it works.
 
 - **OTel (implemented):** `otelhttp` server and client spans (billing → gateway is a clean "third-party" dependency), metrics `billing.payments`,
   `billing.payment.amount`, `billing.gateway.duration`, slog JSON logs with trace context plus the OTLP log bridge,
-  including the business log lines `invoice created`, `payment completed`, `payment failed at the payment gateway` and `payout completed`.
+  including the business log lines `invoice created`, `payment completed`, `payment failed at the payment gateway`, `payment reminder sent`,
+  `cover suspended for an unpaid invoice` and `payout completed`. Autopay collection runs are traced as `billing.collection_run` with one
+  `billing.autopay_charge` span per invoice.
 - **OneAgent:** the binaries are built with `CGO_ENABLED=1` and left unstripped, so OneAgent *can* auto-instrument them too. Pick one source
   of traces per service: either keep OTel (default) and disable OneAgent Go monitoring for these process groups
   (*Settings → Preferences → OneAgent features → Go*), or set `OTEL_EXPORT_TARGET=none` on them and let OneAgent trace them.
 - `billing.gatewayLatency` and `billing.gatewayFailures` make the gateway slow or failing. Davis attributes the impact to the external dependency,
-  and the failed payments in the Premium collection business flow quantify business impact (revenue not collected).
+  and the failed payments in the Premium collection business flow quantify business impact (revenue not collected). Autopay
+  charges that fail in every attempt turn into reminders, and later into suspended cover.
 
 ### 4.8 Frontends and web-gateway (nginx): Real User Monitoring
 

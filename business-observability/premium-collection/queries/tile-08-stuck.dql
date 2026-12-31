@@ -1,11 +1,11 @@
 fetch bizevents
 | filter event.provider == "lakeside-mutual.premium-collection"
-| filter in(event.type, {"lakeside-mutual.premium-collection.invoice-issued", "lakeside-mutual.premium-collection.payment-completed", "lakeside-mutual.premium-collection.payment-failed"})
+| filter in(event.type, {"lakeside-mutual.premium-collection.invoice-issued", "lakeside-mutual.premium-collection.payment-reminder", "lakeside-mutual.premium-collection.payment-completed", "lakeside-mutual.premium-collection.payment-failed", "lakeside-mutual.premium-collection.cover-suspended"})
 | filter isNotNull(invoiceId)
-| fieldsAdd stepOrder = if(event.type == "lakeside-mutual.premium-collection.invoice-issued", 1, else: 2), stepName = if(event.type == "lakeside-mutual.premium-collection.invoice-issued", "1. Invoice issued", else: "2. Payment completed"), isFailure = in(event.type, {"lakeside-mutual.premium-collection.payment-failed"})
-| summarize {firstSeen = takeMin(timestamp), began = countIf(event.type == "lakeside-mutual.premium-collection.invoice-issued") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{invoiceId}
-| filter began == true and failed == false and furthestStep < 2
+| fieldsAdd stepOrder = if(event.type == "lakeside-mutual.premium-collection.invoice-issued", 1, else: if(event.type == "lakeside-mutual.premium-collection.payment-reminder", 2, else: if(event.type == "lakeside-mutual.premium-collection.payment-completed", 3, else: 0))), stepName = if(event.type == "lakeside-mutual.premium-collection.invoice-issued", "1. Invoice issued", else: if(event.type == "lakeside-mutual.premium-collection.payment-reminder", "2. Payment reminder (overdue)", else: if(event.type == "lakeside-mutual.premium-collection.payment-completed", "3. Payment completed", else: ""))), isFailure = event.type == "lakeside-mutual.premium-collection.cover-suspended"
+| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == "lakeside-mutual.premium-collection.invoice-issued") > 0, failed = countIf(isFailure) > 0, furthestStep = takeMax(stepOrder), furthestStepName = takeMax(stepName)}, by:{invoiceId}
+| filter began == true and failed == false and furthestStep < 3
 | fieldsAdd age = now() - firstSeen
-| filter age > duration(24, unit:"h")
+| filter (furthestStep == 1 and age > duration(22, unit:"m")) or (furthestStep == 2 and age > duration(32, unit:"m"))
 | summarize stuck = count(), by:{furthestStepName}
 | sort stuck desc

@@ -47,8 +47,6 @@ import com.lakesidemutual.policymanagement.interfaces.dtos.policy.MoneyAmountDto
  */
 @Component
 public class AutoQuoteResponder {
-	private static final int QUOTE_VALIDITY_DAYS = 30;
-
 	private final Logger logger = LoggerFactory.getLogger(this.getClass());
 
 	@Value("${autoquote.enabled:true}")
@@ -59,6 +57,14 @@ public class AutoQuoteResponder {
 
 	@Value("${autoquote.maxDelayMs:3000}")
 	private long maxDelayMs;
+
+	/**
+	 * How long an automatic quote stays valid. Real quotes are valid for about 30 days (43200 minutes); the demo
+	 * compresses that to 60 minutes so quotes that customers walk away from expire within the Business Flow's
+	 * monitoring timeframe (QUOTE_VALIDITY_MINUTES).
+	 */
+	@Value("${autoquote.validityMinutes:60}")
+	private int validityMinutes;
 
 	@Autowired
 	private InsuranceQuoteRequestRepository insuranceQuoteRequestRepository;
@@ -151,7 +157,7 @@ public class AutoQuoteResponder {
 
 			monthlyPremium = monthlyPremium.setScale(2, RoundingMode.HALF_UP);
 			Calendar calendar = Calendar.getInstance();
-			calendar.add(Calendar.DAY_OF_MONTH, QUOTE_VALIDITY_DAYS);
+			calendar.add(Calendar.MINUTE, Math.max(1, validityMinutes));
 			Date expirationDate = calendar.getTime();
 
 			MoneyAmountDto insurancePremium = new MoneyAmountDto(monthlyPremium, premiumCurrency.getCurrencyCode());
