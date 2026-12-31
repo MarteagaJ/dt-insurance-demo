@@ -120,6 +120,14 @@ source record with `fieldsKeep "dt.*", "host.*", "k8s.*"` and copy what is there
 `dt.smartscape_source.type`, `host.name`, `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`. These are bounded
 (one value per process) and carry no personal data, so they don't break the `include` discipline above.
 
+**And the trace fields**, so each business event opens the exact trace of its step. Events from a OneAgent HTTP capture
+rule carry `trace_id`, `span_id`, `trace.id`, `span.id`, `trace_sampled` and `traceparent`; log- and span-extracted
+events carry none of them unless you copy them. OneAgent log records have top-level `trace_id`, `span_id` and (for
+some technologies) `trace_sampled`; copy `trace_id` and `span_id` to both their own names and the dotted
+`trace.id` / `span.id`, plus `trace_sampled`. The span is the one that wrote the line: the request's server span for a
+step logged during a request, the background job's span for one logged from a scheduled task. To check, join the
+events' `span_id` to `fetch spans` on `toString(span.id)` (span and trace IDs are UIDs there, so compare as strings).
+
 ### The `matcher`
 
 A DQL matcher expression evaluated per record, not a full query - no `fetch`, no pipe stages.

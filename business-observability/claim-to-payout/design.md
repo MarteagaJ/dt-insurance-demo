@@ -43,7 +43,12 @@ out.
 | 3 | Payout completed | yes | logs `billing-service`: "payout completed" | `lakeside-mutual.claim-to-payout.payout-completed` | JSON field `claim.id` | claimId, payoutId, payoutAmount, currency, customerId |
 | 3e | Payout failed (isError) | no | logs `claims-service`: "claim ... payout failed N times, left pending" (after the last retry) | `lakeside-mutual.claim-to-payout.payout-failed` | JSON field `claim.id` | claimId, payoutId, payoutAmount, currency, customerId, error, payoutAttempts |
 
-Every step comes from a JSON log line written when the step happens, so the steps are in order in time. The referral is
+Every step comes from a JSON log line written when the step happens, so the steps are in order in time. Every event also
+carries the trace of its step (`trace_id`, `span_id`, `trace.id`, `span.id`, `trace_sampled`, copied from the OneAgent
+log record since 2026-12-31) and its host and process context (`dt.entity.*`, `dt.smartscape.*`, `host.name`,
+`k8s.*`), so the event opens the exact trace and the flow's entity links to the hosts and processes. Request steps
+point at claims-service's `POST /api/claims` span, adjuster decisions at `claims.adjuster_review`, and payouts at
+billing-service's span inside the `claims.payment_run` trace. The referral is
 captured but is not a flow step: a referred claim stays in flight between "Claim submitted" and "Claim decision" until
 the adjuster decides, so the first transition's duration includes the review. The dashboard's cycle-time tile splits
 straight-through and adjuster-review claims. User events are not used: every step is a backend action, and part of the
