@@ -58,7 +58,8 @@ the reasoning, the evidence and the checks.
 
 The flows are set as Smartscape entities (`isSmartscapeTopologyEnabled` in `business-flow.json`, at most five per
 tenant); all three have their `BIZ_FLOW` entity (Claim-to-Payout since 2026-12-31 21:10 UTC, the other two since
-23:12 UTC). The entity is created when a user with `business-analytics:business-flows:write` saves
+23:12 UTC), each with `uses` edges to the demo host and the flow's processes. An entity picks up host and process edges
+when the flow is saved in the app after its events carry those fields. The entity is created when a user with `business-analytics:business-flows:write` saves
 the flow in the app (writing the setting through the API is not enough), and the monitoring timeframe must be one of
 the app's choices (see claim-to-payout/design.md). Re-apply an entity flow on top of the live object so its
 `smartscapeEntityId` is kept. That lets the Problems app list a flow as affected when an IT problem touches the hosts or processes behind its
