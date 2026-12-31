@@ -154,6 +154,28 @@ existing configuration out of the design, and the contract here was derived and 
 independently. The flow `name` must not match any flow name recorded under "names in use" in
 `design.md`.
 
+## Smartscape entity (`isSmartscapeTopologyEnabled`)
+
+Setting a flow as a Smartscape entity creates a `BIZ_FLOW` node that Davis can link to problems on the hosts and
+processes behind its events. Observed on a live tenant (2026-12-31):
+
+- Writing `isSmartscapeTopologyEnabled: true` through the Settings API sets the flag (the app lists the flow under
+  "Business flows as entities") but does **not** create the entity or start its scheduled KPI queries. The entity
+  appeared, and `smartscapeEntityId` was filled in, only when a user with `business-analytics:business-flows:write`
+  saved the flow in the Business Flow app. Tell the user to do that save; don't report the entity as done until
+  `smartscapeNodes "BIZ_FLOW"` returns it.
+- `monitoringTimeframeInHours` must be one of the app's choices: 1, 2, 4, 6, 12, 24, 72, 168, 336, 672 or 1344
+  (1 h to 8 weeks). The schema accepts any integer, but another value shows as "Select an option" in the app. The docs
+  recommend at least three to four times the process's average duration; also cover the slowest normal instance.
+  `monitoringFrequencyInHours` is a whole number of hours; 1 is the most frequent.
+- Set `bizeventBuckets` explicitly (for example `["default_bizevents"]`); the docs advise against auto-selected
+  buckets for entity flows.
+- Saving in the app can change other fields (it set `analysisCustomLabel` to "Unique flows fulfilled" and removed
+  `isRoot`). Read the live object back and sync the file.
+- Once the entity exists, **re-apply on top of the live object**: read it, change only what you mean to, and keep
+  `smartscapeEntityId` and `version`. Applying the file alone clears `smartscapeEntityId`. Keep the entity ID out of
+  committed files.
+
 ## Known caveat
 
 Dynatrace documents that editing Business Flow configurations through the Settings API can put the

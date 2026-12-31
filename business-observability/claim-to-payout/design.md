@@ -81,7 +81,15 @@ as a failure. Events captured before the fix keep their old timestamps, so views
 - [ ] 2026-12-31: realistic lifecycle and step order (claims-service adjuster review and payment runs; step 1 from the
   "received" line; referral out of the flow; payout-failed from claims-service; span processor disabled; flow monitoring
   timeframe 3 hours; dashboard funnel, cycle time by path, stuck thresholds per step)
-- [ ] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
-  frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
-  flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.
-  The docs don't say whether the app's scheduled evaluation or an edit in the Business Flow app creates it.
+- [x] 2026-12-31: Business Flow is a Smartscape entity (`BIZ_FLOW`, created 21:10 UTC), so Davis can link IT problems on
+  the flow's hosts and processes to it. Settings, checked against the docs ("evaluation timeframe at least three to four
+  times the average duration"): priority `high`; monitoring frequency 1 hour; monitoring timeframe 4 hours (the app's
+  choices are 1, 2, 4, 6 and 12 hours, 1 and 3 days, 1, 2, 4 and 8 weeks; the average claim takes about 5 to 12
+  minutes and the slowest normal claim, a 90-minute review plus payment-run waits and two payout retries, about 2.25
+  hours); `bizeventBuckets: ["default_bizevents"]`, where all the flow's events land. Writing
+  `isSmartscapeTopologyEnabled` through the Settings API (2026-12-30) did not create the entity, and a value outside
+  the app's choices (3 hours) showed as "Select an option". The entity appeared when a user with
+  `business-analytics:business-flows:write` picked 4 hours and saved the flow in the Business Flow app. That save also
+  set `analysisCustomLabel` to "Unique flows fulfilled" and dropped `isRoot`; business-flow.json now matches.
+  **Re-apply this flow on top of the live object**, never the file alone: the live `smartscapeEntityId` (kept out of
+  git) must be preserved, or the flow loses its entity.

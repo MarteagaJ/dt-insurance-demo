@@ -57,7 +57,11 @@ HTTP capture rules (`capture/http-*.json`, scoped to the OneAgent host group of 
 the reasoning, the evidence and the checks.
 
 The flows are set as Smartscape entities (`isSmartscapeTopologyEnabled` in `business-flow.json`, at most five per
-tenant). That lets the Problems app list a flow as affected when an IT problem touches the hosts or processes behind its
+tenant); Claim-to-Payout's `BIZ_FLOW` entity exists, the other two are set but get their entity only once they are
+saved in the Business Flow app. The entity is created when a user with `business-analytics:business-flows:write` saves
+the flow in the app (writing the setting through the API is not enough), and the monitoring timeframe must be one of
+the app's choices (see claim-to-payout/design.md). Re-apply an entity flow on top of the live object so its
+`smartscapeEntityId` is kept. That lets the Problems app list a flow as affected when an IT problem touches the hosts or processes behind its
 business events; seeing that needs the `business-analytics:business-flows:read` permission, and creating the entity
 needs `business-analytics:business-flows:write`. KPI alerts on a flow are the other link to problems; none are set up here.
 
