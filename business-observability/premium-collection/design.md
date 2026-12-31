@@ -82,3 +82,10 @@ are left out of collection, reminders and suspension.
   frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
   flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.
   The docs don't say whether the app's scheduled evaluation or an edit in the Business Flow app creates it.
+- [x] 2026-12-31 realistic lifecycle (`be99c01`): logs pipeline (reminder and cover-suspended events, host, process
+  and trace fields), logs route, Business Flow (on top of the live object, version 13, label "Unique flows
+  fulfilled" kept) and dashboard applied and read back identical; billing-service restarted 22:27 UTC (Postgres
+  columns added). First 30 minutes: autopay invoices paid in collection runs 16-19 minutes after issue (6 of 6),
+  manual invoices paid by customers after 2-20 minutes (8), one after its reminder at 15 minutes; no payment failures,
+  no step out of order. Autopay payment events open their own `billing.autopay_charge` span (6 of 6). Not yet seen:
+  a cover suspension (needs a customer who never pays, 30 minutes after issue), and the `BIZ_FLOW` entity.

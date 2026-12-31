@@ -113,3 +113,9 @@ not send to it.
   frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
   flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.
   The docs don't say whether the app's scheduled evaluation or an edit in the Business Flow app creates it.
+- [x] 2026-12-31 realistic lifecycle (`be99c01`): logs pipeline, logs route, Business Flow (on top of the live object,
+  which the app had saved as version 13 with label "Conversions", kept) and dashboard applied and read back identical;
+  services restarted 22:28 UTC. First 30 minutes: 45 quotes, 28 accepted (62%), 8 declined (18%), 9 unanswered (20%,
+  expire from 23:29 UTC); median decision 8 minutes after the request (max 31), end-to-end average 9 minutes, no step
+  out of order. Every new event carries host, process and trace fields. Not yet seen: the first expiries, and the
+  `BIZ_FLOW` entity (needs a save in the Business Flow app).

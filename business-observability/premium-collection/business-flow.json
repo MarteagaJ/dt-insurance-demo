@@ -5,7 +5,7 @@
     "name": "[lakeside-mutual] Premium collection",
     "description": "Premium invoices issued for new policies through autopay collection or the customer's payment, with reminders and cover suspension for unpaid invoices.",
     "analysisType": "fulfillment",
-    "analysisCustomLabel": "Invoices paid",
+    "analysisCustomLabel": "Unique flows fulfilled",
     "analysisUnit": "invoices",
     "correlationID": "invoiceId",
     "kpi": "paymentAmount",
@@ -28,7 +28,6 @@
       {
         "id": "f8050e36-543d-461e-9204-91a0439ce324",
         "name": "Invoice issued",
-        "isRoot": true,
         "events": [
           {
             "id": "provider:lakeside-mutual.premium-collection-event:lakeside-mutual.premium-collection.invoice-issued",
@@ -42,7 +41,6 @@
       {
         "id": "1058845a-ecd6-4fd2-9a87-5c9d8777f901",
         "name": "Payment",
-        "isRoot": false,
         "events": [
           {
             "id": "provider:lakeside-mutual.premium-collection-event:lakeside-mutual.premium-collection.payment-completed",

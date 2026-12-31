@@ -5,7 +5,7 @@
     "name": "[lakeside-mutual] Quote-to-Policy",
     "description": "Customer quote requests through automated underwriting and the customer's decision to an issued policy.",
     "analysisType": "conversion",
-    "analysisCustomLabel": "Policies issued",
+    "analysisCustomLabel": "Conversions",
     "analysisUnit": "quotes",
     "correlationID": "quoteRequestId",
     "kpi": "monthlyPremium",
@@ -28,7 +28,6 @@
       {
         "id": "131d9561-6145-49cc-b56f-a00d1a94f416",
         "name": "Quote requested",
-        "isRoot": true,
         "events": [
           {
             "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-requested",
@@ -42,7 +41,6 @@
       {
         "id": "700beafa-51db-4d36-97bd-49871ffc0a6d",
         "name": "Quote offered",
-        "isRoot": false,
         "events": [
           {
             "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-offered",
@@ -56,7 +54,6 @@
       {
         "id": "2fb1347c-3c85-438e-8491-34d65722f6b0",
         "name": "Customer decision",
-        "isRoot": false,
         "events": [
           {
             "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.quote-accepted",
@@ -84,7 +81,6 @@
       {
         "id": "e93503d3-87b8-42b7-93b9-f68462f5e0e7",
         "name": "Policy issued",
-        "isRoot": false,
         "events": [
           {
             "id": "provider:lakeside-mutual.quote-to-policy-event:lakeside-mutual.quote-to-policy.policy-issued",
