@@ -3,7 +3,7 @@
   "scope": "environment",
   "value": {
     "name": "[lakeside-mutual] Claim-to-Payout",
-    "description": "Claims submitted by customers through the automated fraud assessment and decision to the payout.",
+    "description": "Claims submitted by customers through the automated fraud assessment, adjuster review for high-value or suspicious claims, and the decision to the payout in the next payment run.",
     "analysisType": "fulfillment",
     "analysisCustomLabel": "Claims paid",
     "analysisUnit": "claims",
@@ -20,7 +20,7 @@
     "bizeventBuckets": [],
     "isSmartscapeTopologyEnabled": true,
     "monitoringFrequencyInHours": 1,
-    "monitoringTimeframeInHours": 1,
+    "monitoringTimeframeInHours": 3,
     "isDefaultQueryLimitIgnored": false,
     "steps": [
       {
@@ -45,13 +45,6 @@
           {
             "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.claim-approved",
             "name": "lakeside-mutual.claim-to-payout.claim-approved",
-            "provider": "lakeside-mutual.claim-to-payout",
-            "isError": false,
-            "isDisabled": false
-          },
-          {
-            "id": "provider:lakeside-mutual.claim-to-payout-event:lakeside-mutual.claim-to-payout.claim-referred",
-            "name": "lakeside-mutual.claim-to-payout.claim-referred",
             "provider": "lakeside-mutual.claim-to-payout",
             "isError": false,
             "isDisabled": false

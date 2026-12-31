@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import DateTime, Float, String, Text, create_engine, select, text
+from sqlalchemy import DateTime, Float, Integer, String, Text, create_engine, inspect, select, text, update
 from sqlalchemy.engine import URL, Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -45,6 +45,15 @@ class Claim(Base):
     payout_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     payout_status: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     status_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Lifecycle (asynchronous decision and payout, see main.py "claim lifecycle"). Added 2026-12-31; init_db adds the
+    # columns to an existing table.
+    decided_by: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_kind: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    review_due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    payout_due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    payout_attempts: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=0)
+    paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -66,6 +75,11 @@ class Claim(Base):
             "fraudReasons": [r for r in (self.fraud_reasons or "").split("\n") if r],
             "payoutId": self.payout_id,
             "payoutStatus": self.payout_status,
+            "decidedBy": self.decided_by,
+            "decidedAt": _iso(self.decided_at),
+            "reviewDueAt": _iso(self.review_due_at),
+            "payoutScheduledAt": _iso(self.payout_due_at),
+            "paidAt": _iso(self.paid_at),
             "createdAt": _iso(self.created_at),
             "updatedAt": _iso(self.updated_at),
         }
@@ -133,6 +147,7 @@ def init_db(max_wait_seconds: float = 300.0) -> None:
     while True:
         try:
             Base.metadata.create_all(engine)
+            _add_missing_columns()
             _ready.set()
             log.info("database ready (%s)", describe_engine())
             return
@@ -149,6 +164,22 @@ def init_db(max_wait_seconds: float = 300.0) -> None:
             log.warning("database not ready (%s), retrying in %.0fs", exc.__class__.__name__, delay)
             time.sleep(delay)
             delay = min(delay * 2, 15.0)
+
+
+def _add_missing_columns() -> None:
+    """create_all does not alter an existing table: add columns (and their indexes) that a newer version declares."""
+    table = Claim.__table__
+    existing = {c["name"] for c in inspect(engine).get_columns(table.name)}
+    missing = [c for c in table.columns if c.name not in existing]
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for column in missing:
+            ddl = "ALTER TABLE %s ADD COLUMN %s %s" % (table.name, column.name, column.type.compile(dialect=engine.dialect))
+            conn.execute(text(ddl))
+            log.info("added column %s.%s", table.name, column.name)
+    for index in table.indexes:
+        index.create(engine, checkfirst=True)
 
 
 def is_ready() -> bool:
@@ -174,3 +205,60 @@ def list_claims(customer_id: Optional[str], limit: int = 100) -> List[Claim]:
         if customer_id:
             stmt = stmt.where(Claim.customer_id == customer_id)
         return list(session.scalars(stmt))
+
+
+def due_reviews(now: datetime, limit: int) -> List[Claim]:
+    """Claims referred to an adjuster whose review is due."""
+    with SessionLocal() as session:
+        stmt = (
+            select(Claim)
+            .where(Claim.status == "review", Claim.review_due_at.is_not(None), Claim.review_due_at <= now)
+            .order_by(Claim.review_due_at)
+            .limit(limit)
+        )
+        return list(session.scalars(stmt))
+
+
+def due_payouts(now: datetime, limit: int) -> List[Claim]:
+    """Approved claims whose payout is scheduled in a payment run that is due."""
+    with SessionLocal() as session:
+        stmt = (
+            select(Claim)
+            .where(
+                Claim.status == "approved",
+                Claim.payout_status == "scheduled",
+                Claim.payout_due_at.is_not(None),
+                Claim.payout_due_at <= now,
+            )
+            .order_by(Claim.payout_due_at)
+            .limit(limit)
+        )
+        return list(session.scalars(stmt))
+
+
+def take(claim_id: str, status: str, payout_status: Optional[str], new_status: str, new_payout_status: Optional[str]) -> bool:
+    """Move a claim to an in-progress state only if it is still in the expected state (a lock between workers)."""
+    with SessionLocal() as session:
+        stmt = update(Claim).where(Claim.id == claim_id, Claim.status == status)
+        if payout_status is not None:
+            stmt = stmt.where(Claim.payout_status == payout_status)
+        result = session.execute(stmt.values(status=new_status, payout_status=new_payout_status, updated_at=utcnow()))
+        session.commit()
+        return result.rowcount == 1
+
+
+def release_stale(older_than: datetime) -> int:
+    """Return claims left in progress by a stopped worker to their due state."""
+    with SessionLocal() as session:
+        n = session.execute(
+            update(Claim)
+            .where(Claim.status == "reviewing", Claim.updated_at < older_than)
+            .values(status="review", updated_at=utcnow())
+        ).rowcount
+        n += session.execute(
+            update(Claim)
+            .where(Claim.status == "approved", Claim.payout_status == "processing", Claim.updated_at < older_than)
+            .values(payout_status="scheduled", updated_at=utcnow())
+        ).rowcount
+        session.commit()
+        return n

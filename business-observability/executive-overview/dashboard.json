@@ -153,7 +153,7 @@
       "5": {
         "type": "data",
         "title": "Claims approval rate",
-        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-referred\", \"lakeside-mutual.claim-to-payout.claim-rejected\"})\n| filter isNotNull(claimId)\n| summarize {approved = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\") > 0}, by:{claimId}\n| summarize {decided = count(), approvedCount = countIf(approved == true)}\n| fieldsAdd approvalRate = if(decided > 0, 100.0 * approvedCount / decided, else: 0.0)\n| fields approvalRate",
+        "query": "fetch bizevents\n| filter event.provider == \"lakeside-mutual.claim-to-payout\"\n| filter in(event.type, {\"lakeside-mutual.claim-to-payout.claim-approved\", \"lakeside-mutual.claim-to-payout.claim-rejected\"})\n| filter isNotNull(claimId)\n| summarize {approved = countIf(event.type == \"lakeside-mutual.claim-to-payout.claim-approved\") > 0}, by:{claimId}\n| summarize {decided = count(), approvedCount = countIf(approved == true)}\n| fieldsAdd approvalRate = if(decided > 0, 100.0 * approvedCount / decided, else: 0.0)\n| fields approvalRate",
         "visualization": "singleValue",
         "visualizationSettings": {
           "singleValue": {

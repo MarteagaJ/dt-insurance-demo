@@ -1,6 +1,6 @@
 fetch bizevents
 | filter event.provider == "lakeside-mutual.claim-to-payout"
-| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-approved", "lakeside-mutual.claim-to-payout.claim-referred", "lakeside-mutual.claim-to-payout.claim-rejected"})
+| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-approved", "lakeside-mutual.claim-to-payout.claim-rejected"})
 | filter isNotNull(claimId)
 | summarize {approved = countIf(event.type == "lakeside-mutual.claim-to-payout.claim-approved") > 0}, by:{claimId}
 | summarize {decided = count(), approvedCount = countIf(approved == true)}

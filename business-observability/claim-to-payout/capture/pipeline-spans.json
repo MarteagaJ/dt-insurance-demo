@@ -13,8 +13,8 @@
         {
           "type": "bizevent",
           "id": "processor_claim-to-payout_claim-submitted",
-          "description": "lakeside-mutual.claim-to-payout.claim-submitted",
-          "enabled": true,
+          "description": "lakeside-mutual.claim-to-payout.claim-submitted (disabled 2026-12-31: the step now comes from the 'claim received' log line, because a span-extracted event carries the span's end time)",
+          "enabled": false,
           "matcher": "span.name == \"claims.process\" and isNotNull(claim.id)",
           "bizevent": {
             "eventProvider": {

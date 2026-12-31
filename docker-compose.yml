@@ -300,6 +300,7 @@ services:
       FRAUD_SERVICE_URL: http://fraud-detection-service:8230
       BILLING_SERVICE_URL: http://billing-service:8240
       FRAUD_APPROVAL_THRESHOLD: ${FRAUD_APPROVAL_THRESHOLD:-0.7}
+      PAYMENT_RUN_INTERVAL_SECONDS: ${CLAIMS_PAYMENT_RUN_INTERVAL_SECONDS:-900}
     depends_on:
       postgres:
         condition: service_healthy

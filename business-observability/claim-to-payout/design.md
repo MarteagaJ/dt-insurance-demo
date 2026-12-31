@@ -1,7 +1,9 @@
 # Claim-to-Payout - Business Observability Design
 
-From a claim submitted in the portal, through the automated fraud assessment and decision, to the payout. Answers: how
-many claims are approved, referred or rejected, how long until the customer is paid, and how much is paid out.
+From a claim submitted in the portal, through the automated fraud assessment, an adjuster review for high-value or
+suspicious claims, and the decision, to the payout in the next payment run. Answers: how many claims are approved,
+referred or rejected, how long until the customer is paid (straight-through vs adjuster review), and how much is paid
+out.
 
 - Slug: `claim-to-payout`
 - dtctl context: the team context for the shared demo tenant, kept out of git (pass it as `--context` on every command)
@@ -19,31 +21,52 @@ many claims are approved, referred or rejected, how long until the customer is p
 - Correlation field (normalized): `claimId` (per run: one per claim)
 - Analysis type: `fulfillment` / label "Claims paid"
 - KPI: `payoutAmount` as "Claims paid" (CHF), calculation `sum`, carried by `payout-completed`
-- Expected end-to-end duration: under 1 minute (decision and payout are synchronous in the demo)
+- Expected end-to-end duration (since 2026-12-31): about 8 minutes straight-through (decision in the request, payout in
+  the next 15-minute payment run), about an hour with an adjuster review (20 to 90 minutes). The average stays under 30
+  minutes, the limit for Business Flow KPI anomaly alerts. Before 2026-12-31 the whole claim ran in one request (about
+  0.2 s).
 - Priority: high
 - Default-pipeline side effect: the matched claims-service and billing-service log lines and one span per claim go to the
-  new pipelines instead of the default pipelines. They are still stored in the default buckets.
+  new pipelines instead of the default pipelines. They are still stored in the default buckets. The spans pipeline's
+  processor is disabled since 2026-12-31, so its route only keeps the `claims.process` spans out of the default pipeline.
 - Owned pipelines extended: none
 
 ## Steps
 
 | # | Step | Terminal | Mechanism | event.type | Correlation source | Captured fields |
 |---|------|----------|-----------|------------|--------------------|-----------------|
-| 1 | Claim submitted | no | spans `claims-service`: span `claims.process` (OneAgent copy) | `lakeside-mutual.claim-to-payout.claim-submitted` | span attribute `claim.id` | claimId, claimType, claimAmount, policyId, customerId |
-| 2 | Claim approved | no | logs `claims-service`: "claim ... decided", `claim.status == "approved"` | `lakeside-mutual.claim-to-payout.claim-approved` | JSON field `claim.id` | claimId, claimType, claimAmount, fraudScore, decisionReason, processingMs |
-| 2r | Claim referred for review | no | same line, `claim.status == "review"` | `lakeside-mutual.claim-to-payout.claim-referred` | JSON field `claim.id` | same |
-| 2e | Claim rejected (isError) | yes | same line, `claim.status == "rejected"` | `lakeside-mutual.claim-to-payout.claim-rejected` | JSON field `claim.id` | same |
+| 1 | Claim submitted | no | logs `claims-service`: "claim ... received" (written on arrival) | `lakeside-mutual.claim-to-payout.claim-submitted` | JSON field `claim.id` | claimId, claimType, claimAmount, policyId, customerId |
+| - | Referred to an adjuster (not a flow step) | no | logs `claims-service`: "claim ... referred to an adjuster", `claim.status == "review"` | `lakeside-mutual.claim-to-payout.claim-referred` | JSON field `claim.id` | claimId, claimType, claimAmount, fraudScore, decisionReason, decidedBy, reviewKind, processingMs |
+| 2 | Claim approved | no | logs `claims-service`: "claim ... decided", `claim.status == "approved"` (by the request or the adjuster) | `lakeside-mutual.claim-to-payout.claim-approved` | JSON field `claim.id` | same as referred |
+| 2e | Claim rejected (isError) | yes | same line, `claim.status == "rejected"` | `lakeside-mutual.claim-to-payout.claim-rejected` | JSON field `claim.id` | same as referred |
 | 3 | Payout completed | yes | logs `billing-service`: "payout completed" | `lakeside-mutual.claim-to-payout.payout-completed` | JSON field `claim.id` | claimId, payoutId, payoutAmount, currency, customerId |
-| 3e | Payout failed (isError) | no | logs `billing-service`: "payout failed at the payment gateway" | `lakeside-mutual.claim-to-payout.payout-failed` | JSON field `claim.id` | claimId, payoutId, payoutAmount, currency, error |
+| 3e | Payout failed (isError) | no | logs `claims-service`: "claim ... payout failed N times, left pending" (after the last retry) | `lakeside-mutual.claim-to-payout.payout-failed` | JSON field `claim.id` | claimId, payoutId, payoutAmount, currency, customerId, error, payoutAttempts |
 
-Claim submission comes from spans to use the attributes claims-service already puts on its processing span; every other
-step comes from the JSON log lines. User events are not used: every step is a backend action, and part of the demo
-traffic (Locust) calls the API without a browser, so a browser step would undercount.
+Every step comes from a JSON log line written when the step happens, so the steps are in order in time. The referral is
+captured but is not a flow step: a referred claim stays in flight between "Claim submitted" and "Claim decision" until
+the adjuster decides, so the first transition's duration includes the review. The dashboard's cycle-time tile splits
+straight-through and adjuster-review claims. User events are not used: every step is a backend action, and part of the
+demo traffic (Locust) calls the API without a browser, so a browser step would undercount.
+
+### Fixed 2026-12-31: negative durations
+
+The flow showed negative average durations (about -0.2 ms and -12 ms). In 263 of 263 claims checked the payout was
+recorded before the decision and before the submission, for two reasons:
+
+- Step 1 came from the `claims.process` span, and a span-extracted business event carries the span's end time, about
+  220 ms after the claim arrived and after everything inside the span.
+- claims-service called billing-service for the payout before it wrote the "decided" line.
+
+Step 1 now comes from the "received" line, the decision line is written before any payout, and the payout runs later in
+a payment run. The span processor is disabled, not deleted. Billing still logs every failed gateway attempt; the
+payout-failed step now comes from claims-service after the last retry, so a payout that succeeds on retry isn't counted
+as a failure. Events captured before the fix keep their old timestamps, so views that include them still show them.
 
 ## Review gates
 
 - Sensitive fields: none. `customerId` and `policyId` are pseudonymous IDs.
-- Estimated volume: about 310 claims per hour, so about 950 business events per hour.
+- Estimated volume: about 310 claims per hour, so about 950 business events per hour (plus about 30 referrals).
+- Step order in time: checked with verification Step 3b after each change.
 - Steps that cannot correlate: none.
 - Routing shadowing check: the shared-tenant "OTel spans" route claims only OTLP spans; OneAgent `claims.process`
   spans and the OneAgent log lines reach the default pipelines today.
@@ -53,6 +76,9 @@ traffic (Locust) calls the API without a browser, so a browser step would underc
 - [x] Phase 5 capture config (spans pipeline + route, logs pipeline + route)
 - [x] Phase 7 Business Flow
 - [x] Phase 8 dashboard
+- [ ] 2026-12-31: realistic lifecycle and step order (claims-service adjuster review and payment runs; step 1 from the
+  "received" line; referral out of the flow; payout-failed from claims-service; span processor disabled; flow monitoring
+  timeframe 3 hours; dashboard funnel, cycle time by path, stuck thresholds per step)
 - [ ] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
   frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
   flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.

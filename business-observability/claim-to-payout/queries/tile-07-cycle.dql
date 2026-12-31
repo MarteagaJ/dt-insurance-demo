@@ -1,8 +1,9 @@
 fetch bizevents
 | filter event.provider == "lakeside-mutual.claim-to-payout"
-| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-submitted", "lakeside-mutual.claim-to-payout.claim-approved", "lakeside-mutual.claim-to-payout.claim-referred", "lakeside-mutual.claim-to-payout.payout-completed", "lakeside-mutual.claim-to-payout.claim-rejected", "lakeside-mutual.claim-to-payout.payout-failed"})
+| filter in(event.type, {"lakeside-mutual.claim-to-payout.claim-submitted", "lakeside-mutual.claim-to-payout.claim-referred", "lakeside-mutual.claim-to-payout.claim-approved", "lakeside-mutual.claim-to-payout.payout-completed", "lakeside-mutual.claim-to-payout.claim-rejected", "lakeside-mutual.claim-to-payout.payout-failed"})
 | filter isNotNull(claimId)
-| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == "lakeside-mutual.claim-to-payout.claim-submitted") > 0, reachedEnd = countIf(event.type == "lakeside-mutual.claim-to-payout.payout-completed") > 0}, by:{claimId}
+| summarize {firstSeen = takeMin(timestamp), lastSeen = takeMax(timestamp), began = countIf(event.type == "lakeside-mutual.claim-to-payout.claim-submitted") > 0, reachedEnd = countIf(event.type == "lakeside-mutual.claim-to-payout.payout-completed") > 0, referred = countIf(event.type == "lakeside-mutual.claim-to-payout.claim-referred") > 0}, by:{claimId}
 | filter began == true and reachedEnd == true
-| fieldsAdd cycleTime = lastSeen - firstSeen
-| summarize {p50 = percentile(cycleTime, 50), p90 = percentile(cycleTime, 90)}
+| fieldsAdd cycleTime = lastSeen - firstSeen, path = if(referred == true, "Adjuster review", else: "Straight-through")
+| summarize {claims = count(), p50 = percentile(cycleTime, 50), p90 = percentile(cycleTime, 90)}, by:{path}
+| sort path desc

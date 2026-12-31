@@ -95,6 +95,25 @@ Healthy: a distribution with mass at the higher step counts. If **every** instan
 one step, the correlation values do not match across systems - same field name, different value
 format. Check for prefixes, padding, casing, or `ORD-1234` vs `1234`.
 
+## Step 3b - Are the steps in order in time?
+
+The Business Flow measures each transition as the next step's timestamp minus the previous one. If a step's record is
+written after a later step's (a span's end time, a log line written after the downstream call it reports), the flow
+shows negative or near-zero durations. Check every adjacent pair of steps:
+
+```
+fetch bizevents, from:-30m
+| filter event.provider == "<PROVIDER>"
+| summarize {t1 = takeMin(if(event.type == "<STEP_1_TYPE>", timestamp)), t2 = takeMin(if(event.type == "<STEP_2_TYPE>", timestamp))}, by:{<CORR>}
+| filter isNotNull(t1) and isNotNull(t2)
+| fieldsAdd gapMs = toLong(t2 - t1) / 1000000.0
+| summarize {instances = count(), outOfOrder = countIf(gapMs < 0), p50GapMs = percentile(gapMs, 50)}
+```
+
+Healthy: `outOfOrder` is 0 and the median gap is plausible for the business process. If every gap is a few
+milliseconds, the process runs inside one request and the flow's durations won't mean anything to a business
+audience; say so to the user, and offer a realistic lifecycle (scheduled or human steps) if the demo needs one.
+
 ## Step 4 - Eyeball one real event per step
 
 Worth the tokens once per step. It is how you catch a field that captured the literal JSONPath, an

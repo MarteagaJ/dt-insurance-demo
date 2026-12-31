@@ -36,6 +36,20 @@ FRAUD_APPROVAL_THRESHOLD = _float("FRAUD_APPROVAL_THRESHOLD", 0.7)
 FRAUD_REJECT_THRESHOLD = _float("FRAUD_REJECT_THRESHOLD", 0.9)
 CLAIMS_CURRENCY = _env("CLAIMS_CURRENCY", "CHF")
 
+# Claim lifecycle (main.py "claim lifecycle"): decisions and payouts happen after the request, on a realistic clock.
+# Claims above ADJUSTER_REVIEW_AMOUNT, or with a fraud score in the review band, go to a simulated adjuster who decides
+# after ADJUSTER_REVIEW_MIN/MAX_SECONDS. Approved claims are paid in the next payment run (every
+# PAYMENT_RUN_INTERVAL_SECONDS, on the clock); a failed payout is retried in the next run up to PAYOUT_MAX_ATTEMPTS.
+ADJUSTER_REVIEW_AMOUNT = _float("ADJUSTER_REVIEW_AMOUNT", 5000.0)
+ADJUSTER_REVIEW_MIN_SECONDS = _float("ADJUSTER_REVIEW_MIN_SECONDS", 1200.0)
+ADJUSTER_REVIEW_MAX_SECONDS = _float("ADJUSTER_REVIEW_MAX_SECONDS", 5400.0)
+ADJUSTER_APPROVAL_RATE = _float("ADJUSTER_APPROVAL_RATE", 0.85)
+ADJUSTER_FRAUD_APPROVAL_RATE = _float("ADJUSTER_FRAUD_APPROVAL_RATE", 0.5)
+PAYMENT_RUN_INTERVAL_SECONDS = _float("PAYMENT_RUN_INTERVAL_SECONDS", 900.0)
+PAYOUT_MAX_ATTEMPTS = max(int(_float("PAYOUT_MAX_ATTEMPTS", 3)), 1)
+PAYOUT_CONCURRENCY = max(int(_float("PAYOUT_CONCURRENCY", 4)), 1)
+LIFECYCLE_INTERVAL_SECONDS = _float("LIFECYCLE_INTERVAL_SECONDS", 15.0)
+
 # Persistence: Postgres when DB_HOST is set, otherwise SQLite.
 DATABASE_URL = _env("DATABASE_URL")
 DB_HOST = _env("DB_HOST")

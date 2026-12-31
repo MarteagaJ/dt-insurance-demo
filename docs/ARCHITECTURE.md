@@ -111,7 +111,9 @@ Every service exposes a health endpoint: Spring services use `/actuator/health`,
    customer accepts → policy created → `policy-created-event` → risk-management-server, and policy-management-backend calls
    `POST {BILLING_SERVICE_URL}/api/invoices` to open the first premium invoice.
 3. **Claim**: portal → `POST /api/claims` → claims-service → `GET {POLICYMANAGEMENT_BASEURL}/policies/{policyId}` (verifies the policy) →
-   `POST {FRAUD_SERVICE_URL}/api/fraud/score` → stores the claim → auto-approves if the fraud score is below `FRAUD_APPROVAL_THRESHOLD` (0.7) →
+   `POST {FRAUD_SERVICE_URL}/api/fraud/score` → stores the claim and decides: auto-approved if the fraud score is below
+   `FRAUD_APPROVAL_THRESHOLD` (0.7) and the amount is at most 5,000, otherwise referred to a simulated adjuster (decides after 20 to 90
+   minutes) or rejected. Approved claims are paid in the next payment run (every 15 minutes): claims-service's background task calls
    `POST {BILLING_SERVICE_URL}/api/payouts` → payment-gateway-mock.
 4. **Premium payment**: portal → `POST /api/payments` → billing-service → `POST {PAYMENT_GATEWAY_URL}/v1/charges`.
 

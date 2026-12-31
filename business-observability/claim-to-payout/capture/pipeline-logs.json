@@ -10,11 +10,11 @@
         {
           "type": "dql",
           "id": "processor_claim-to-payout_parse_claim_decided",
-          "description": "Business fields from the JSON 'claim decided' log line",
+          "description": "Business fields from the claims-service JSON step lines (received, decided, referred, final payout failure)",
           "enabled": true,
-          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"decided\")",
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and (matchesPhrase(content, \"received\") or matchesPhrase(content, \"decided\") or matchesPhrase(content, \"referred\") or matchesPhrase(content, \"left pending\"))",
           "dql": {
-            "script": "parse content, \"JSON:j\"\n| fieldsAdd claim.id = toString(j[`claim.id`]), claim.type = toString(j[`claim.type`]), claim.amount = toDouble(j[`claim.amount`]), claim.status = toString(j[`claim.status`]), claim.reason = toString(j[`claim.reason`]), claim.fraud_score = toDouble(j[`claim.fraud_score`]), claim.processing_ms = toDouble(j[`claim.processing_ms`])\n| fieldsRemove j"
+            "script": "parse content, \"JSON:j\"\n| fieldsAdd claim.id = toString(j[`claim.id`]), claim.type = toString(j[`claim.type`]), claim.amount = toDouble(j[`claim.amount`]), claim.currency = toString(j[`claim.currency`]), policy.id = toString(j[`policy.id`]), customer.id = toString(j[`customer.id`])\n| fieldsAdd claim.status = toString(j[`claim.status`]), claim.reason = toString(j[`claim.reason`]), claim.fraud_score = toDouble(j[`claim.fraud_score`]), claim.processing_ms = toDouble(j[`claim.processing_ms`]), claim.decided_by = toString(j[`claim.decided_by`]), claim.review_kind = toString(j[`claim.review_kind`])\n| fieldsAdd claim.payout_id = toString(j[`claim.payout_id`]), claim.payout_attempts = toLong(j[`claim.payout_attempts`]), claim.payout_error = toString(j[`claim.payout_error`])\n| fieldsRemove j"
           }
         },
         {
@@ -31,6 +31,58 @@
     },
     "dataExtraction": {
       "processors": [
+        {
+          "type": "bizevent",
+          "id": "processor_claim-to-payout_claim-submitted",
+          "description": "lakeside-mutual.claim-to-payout.claim-submitted",
+          "enabled": true,
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"received\") and isNotNull(claim.id) and isNull(claim.status)",
+          "bizevent": {
+            "eventProvider": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout"
+            },
+            "eventType": {
+              "type": "constant",
+              "constant": "lakeside-mutual.claim-to-payout.claim-submitted"
+            },
+            "fieldExtraction": {
+              "type": "include",
+              "include": [
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.id",
+                  "destinationFieldName": "claimId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.type",
+                  "destinationFieldName": "claimType"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.amount",
+                  "destinationFieldName": "claimAmount"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "policy.id",
+                  "destinationFieldName": "policyId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "customer.id",
+                  "destinationFieldName": "customerId"
+                },
+                {
+                  "extractionType": "constant",
+                  "constantFieldName": "processStep",
+                  "constantValue": "claim-submitted"
+                }
+              ]
+            }
+          }
+        },
         {
           "type": "bizevent",
           "id": "processor_claim-to-payout_claim-approved",
@@ -76,6 +128,16 @@
                 },
                 {
                   "extractionType": "field",
+                  "sourceFieldName": "claim.decided_by",
+                  "destinationFieldName": "decidedBy"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.review_kind",
+                  "destinationFieldName": "reviewKind"
+                },
+                {
+                  "extractionType": "field",
                   "sourceFieldName": "claim.processing_ms",
                   "destinationFieldName": "processingMs"
                 },
@@ -93,7 +155,7 @@
           "id": "processor_claim-to-payout_claim-referred",
           "description": "lakeside-mutual.claim-to-payout.claim-referred",
           "enabled": true,
-          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"decided\") and claim.status == \"review\"",
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"referred\") and claim.status == \"review\"",
           "bizevent": {
             "eventProvider": {
               "type": "constant",
@@ -130,6 +192,16 @@
                   "extractionType": "field",
                   "sourceFieldName": "claim.reason",
                   "destinationFieldName": "decisionReason"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.decided_by",
+                  "destinationFieldName": "decidedBy"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.review_kind",
+                  "destinationFieldName": "reviewKind"
                 },
                 {
                   "extractionType": "field",
@@ -187,6 +259,16 @@
                   "extractionType": "field",
                   "sourceFieldName": "claim.reason",
                   "destinationFieldName": "decisionReason"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.decided_by",
+                  "destinationFieldName": "decidedBy"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.review_kind",
+                  "destinationFieldName": "reviewKind"
                 },
                 {
                   "extractionType": "field",
@@ -259,7 +341,7 @@
           "id": "processor_claim-to-payout_payout-failed",
           "description": "lakeside-mutual.claim-to-payout.payout-failed",
           "enabled": true,
-          "matcher": "k8s.container.name == \"billing-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"payout failed at the payment gateway\") and isNotNull(claim.id)",
+          "matcher": "k8s.container.name == \"claims-service\" and matchesValue(content, \"{*\") and matchesPhrase(content, \"left pending\") and isNotNull(claim.payout_attempts) and isNotNull(claim.id)",
           "bizevent": {
             "eventProvider": {
               "type": "constant",
@@ -279,23 +361,33 @@
                 },
                 {
                   "extractionType": "field",
-                  "sourceFieldName": "payout.id",
+                  "sourceFieldName": "claim.payout_id",
                   "destinationFieldName": "payoutId"
                 },
                 {
                   "extractionType": "field",
-                  "sourceFieldName": "payout.amount",
+                  "sourceFieldName": "claim.amount",
                   "destinationFieldName": "payoutAmount"
                 },
                 {
                   "extractionType": "field",
-                  "sourceFieldName": "payout.currency",
+                  "sourceFieldName": "claim.currency",
                   "destinationFieldName": "currency"
                 },
                 {
                   "extractionType": "field",
-                  "sourceFieldName": "payout.error",
+                  "sourceFieldName": "customer.id",
+                  "destinationFieldName": "customerId"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.payout_error",
                   "destinationFieldName": "error"
+                },
+                {
+                  "extractionType": "field",
+                  "sourceFieldName": "claim.payout_attempts",
+                  "destinationFieldName": "payoutAttempts"
                 },
                 {
                   "extractionType": "constant",

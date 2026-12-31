@@ -36,6 +36,14 @@ the routing table small and makes the whole process removable in one delete.
 
 ## The `bizevent` processor
 
+**Event time is the source record's time.** A business event extracted from a log line gets the line's timestamp
+(millisecond precision); one extracted from a span gets the span's **end** time, not its start. Business Flow durations
+subtract step times, so a step must come from a record written when that step happened. Capturing "order submitted"
+from a span that wraps the whole processing puts it after every later step logged inside that span, and the flow shows
+negative durations. Take a start step from a log line written on arrival (or an HTTP capture rule) instead, and check
+that the application writes each step's record in business order (a decision logged after the payout it triggers is
+out of order too). Verification Step 3b checks this.
+
 Verified shape, from a working pipeline:
 
 ```json

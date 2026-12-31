@@ -163,7 +163,7 @@ OneAgent sees the Python process and container but does not auto-instrument Pyth
 | Traces | FastAPI server spans, httpx client spans to policy-management / fraud / billing (with `traceparent`, so they join the OneAgent PurePaths of the Java/.NET/Go services), SQLAlchemy DB spans. Attributes: `claim.id`, `claim.type`, `claim.amount`, `policy.id`, `customer.id`, `feature_flag.key` |
 | Metrics | `claims.submitted` (by claim_type, decision), `claims.amount`, `claims.processing.duration`, all delta temporality |
 | Logs | OTLP log export, plus JSON stdout with `trace_id`/`span_id` (OneAgent log monitoring also collects stdout; turn one off if you see duplicates) |
-| Business context | `claim … received` / `claim … decided` log lines with `claim.*` fields (status, fraud score, payout); business events are captured from them in Dynatrace |
+| Business context | `claim … received`, `claim … decided`, `claim … referred to an adjuster` and `claim … paid` log lines with `claim.*` fields (status, fraud score, decided by, payout); business events are captured from them in Dynatrace |
 
 Set `DT_ENV_URL` and `DT_API_TOKEN` (or `OTEL_COLLECTOR_ENDPOINT`) and it works. The problem patterns `claims.errorRate` and
 `claims.slowDocumentProcessing` are visible as failed spans with recorded exceptions and as a slow `claims.document_processing` child span.

@@ -8,6 +8,9 @@ problem-pattern flags and the load generator work. Works against Docker Compose
     python3 scripts/smoke_test.py
     GATEWAY=http://<lb-host> FLAGS_URL=http://<lb-host>:8083 LOCUST_URL=http://<lb-host>:8089 python3 scripts/smoke_test.py
 
+Claims are paid in scheduled payment runs (every 15 minutes by default). Against a deployment with short runs
+(CLAIMS_PAYMENT_RUN_INTERVAL_SECONDS=10 in Compose, as CI does), set SMOKE_PAYOUT_WAIT_SECONDS=60 to check the payout too.
+
 Exit code 0 = all checks passed.
 """
 from __future__ import annotations
@@ -201,6 +204,20 @@ def main() -> int:
         check("claim filed", s in (200, 201) and bool(b.get("id") if isinstance(b, dict) else None), (s, b))
         check("claim decided with all downstreams reachable (not 'pending')",
               status in ("approved", "review", "rejected"), (status, b))
+        if status == "approved":
+            check("approved claim scheduled for the next payment run",
+                  b.get("payoutStatus") == "scheduled" and bool(b.get("payoutScheduledAt")), b)
+            # Payouts happen in payment runs (claims-service PAYMENT_RUN_INTERVAL_SECONDS, 15 minutes by default).
+            # Set SMOKE_PAYOUT_WAIT_SECONDS against a deployment with short runs to wait for the payout too.
+            wait = float(os.getenv("SMOKE_PAYOUT_WAIT_SECONDS", "0") or 0)
+            if wait > 0:
+                deadline, claim = time.time() + wait, b
+                while time.time() < deadline and claim.get("status") != "paid":
+                    time.sleep(2)
+                    s, got = req("GET", GATEWAY + "/api/claims/" + str(b.get("id")))
+                    claim = got if s == 200 and isinstance(got, dict) else claim
+                check("claim paid in a payment run (billing -> gateway)",
+                      claim.get("status") == "paid" and bool(claim.get("payoutId")), claim)
 
     print("== Premium payment (billing -> payment gateway)")
     unpaid = [i for i in (inv or []) if str(i.get("status", "")).lower() not in ("paid",)]
