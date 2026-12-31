@@ -109,7 +109,7 @@ not send to it.
   narrowed, fallback added); both read back identical to the files. Bizevents cast pipeline created and its route
   appended (position 4 of 4). All 11 dashboard tile queries still run. Events from before the fix (false expiries,
   late step 1) stay in the data and age out of the dashboards' timeframe.
-- [ ] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
+- [x] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
   frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
   flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.
   The docs don't say whether the app's scheduled evaluation or an edit in the Business Flow app creates it.
@@ -119,3 +119,8 @@ not send to it.
   expire from 23:29 UTC); median decision 8 minutes after the request (max 31), end-to-end average 9 minutes, no step
   out of order. Every new event carries host, process and trace fields. Not yet seen: the first expiries, and the
   `BIZ_FLOW` entity (needs a save in the Business Flow app).
+- [x] 2026-12-31 23:13 UTC: `BIZ_FLOW` entity created when the user saved the flow in the Business Flow app (after adding
+  `business-analytics:business-flows:write`). Re-applying the flow through the API first, unchanged and with
+  `isSmartscapeTopologyEnabled` toggled off and on, created none. The save kept every setting (4 h timeframe, 1 h
+  frequency, `default_bizevents`); minutes later the entity already had `uses` edges to the demo host and the flow's
+  processes, because the events carried the host and process fields by then.

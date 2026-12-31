@@ -78,7 +78,7 @@ are left out of collection, reminders and suspension.
 - [x] Phase 5 capture config (logs pipeline + appended logs route)
 - [x] Phase 7 Business Flow
 - [x] Phase 8 dashboard
-- [ ] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
+- [x] 2026-12-30: Business Flow set as a Smartscape entity (`isSmartscapeTopologyEnabled: true`, monitoring
   frequency and timeframe 1 hour, many times the flow's end-to-end duration), so Davis can link IT problems on the
   flow's hosts and processes to it. Applied and read back; the `BIZ_FLOW` entity had not appeared two minutes later.
   The docs don't say whether the app's scheduled evaluation or an edit in the Business Flow app creates it.
@@ -89,3 +89,8 @@ are left out of collection, reminders and suspension.
   manual invoices paid by customers after 2-20 minutes (8), one after its reminder at 15 minutes; no payment failures,
   no step out of order. Autopay payment events open their own `billing.autopay_charge` span (6 of 6). Not yet seen:
   a cover suspension (needs a customer who never pays, 30 minutes after issue), and the `BIZ_FLOW` entity.
+- [x] 2026-12-31 23:12 UTC: `BIZ_FLOW` entity created when the user saved the flow in the Business Flow app (after adding
+  `business-analytics:business-flows:write`). Re-applying the flow through the API first, unchanged and with
+  `isSmartscapeTopologyEnabled` toggled off and on, created none. The save kept every setting (4 h timeframe, 1 h
+  frequency, `default_bizevents`); minutes later the entity already had `uses` edges to the demo host and the flow's
+  processes, because the events carried the host and process fields by then.
